@@ -117,25 +117,26 @@ public partial class NumberRow : OptionRow
         Line(Caption, Slider, Field);
     }
 
-    private object Convert(double value) => Property.PropertyType == typeof(int) ? (int)Math.Round(value) : (float)value;
+    private object Convert(double value) => Property.PropertyType == typeof(int) ? (object)(int)Math.Round(value) : (float)value; // without (object) both would be float
     public override void Refresh(object value) => Slider.Value = Field.Value = System.Convert.ToDouble(value);
 }
 
 public partial class SeedRow : OptionRow
 {
-    private NumberField _field;
+    public NumberField Field { get; private set; }
+    public Button Dice { get; private set; }
 
     protected override void Build()
     {
-        _field = new NumberField(Option, true) { CustomMinimumSize = new(76, 28) };
-        _field.Entered += value => Set((int)value, true);
-        var dice = Skin.Button("Another", "dice", null, "Try another variation");
-        dice.Alignment = HorizontalAlignment.Left;
-        dice.Pressed += () => Set(System.Random.Shared.Next(1, 10000), true);
-        Line(Caption, dice.Fill(), _field);
+        Field = new NumberField(Option, true) { CustomMinimumSize = new(76, 28) };
+        Field.Entered += value => Set((int)value, true);
+        Dice = Skin.Button("Another", "dice", null, "Try another variation");
+        Dice.Alignment = HorizontalAlignment.Left;
+        Dice.Pressed += () => Set(System.Random.Shared.Next(1, 10000), true);
+        Line(Caption, Dice.Fill(), Field);
     }
 
-    public override void Refresh(object value) => _field.Value = (int)value;
+    public override void Refresh(object value) => Field.Value = (int)value;
 }
 
 public partial class SwitchRow : OptionRow

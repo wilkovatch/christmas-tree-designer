@@ -333,6 +333,8 @@ public sealed partial class SelfTest
                     Check(Session.Json == Session.Design.ToJson() && (Session.Json != before || TreeDesign.Key(other) == TreeDesign.Key(value) || before.Contains(TreeDesign.Key(other))), $"{type.Name}.{property.Name} = {other} does not reach the design");
                 }
                 await Frames(1);
+                UseControl(row, inspector, option);
+                row.Set(value, true);
             }
         }
         // the colours of a tree follow its type until the user picks others
@@ -357,6 +359,50 @@ public sealed partial class SelfTest
         Hud.Panel.InspectorOf(DesignPanel.Section.Ornaments).Rows.First(r => r.Property.Name == "From").Set(0.99f, true);
         Check(Session.Design.Ornaments[0].To == 0.99f, "from can be above to");
         await Frames();
+    }
+
+    // moves the control itself, as the mouse and the keys do, instead of setting the value behind it
+    private void UseControl(OptionRow row, Inspector inspector, OptionAttribute option)
+    {
+        string name = $"{inspector.Target.GetType().Name}.{row.Property.Name}";
+        double Value() => Convert.ToDouble(row.Property.GetValue(inspector.Target));
+        if (row is NumberRow number)
+        {
+            foreach (var (share, wanted) in new[] { (0f, option.Min), (0.5f, double.NaN), (1f, option.Max) })
+            {
+                var at = new Vector2(share * number.Slider.Size.X, 5);
+                try
+                {
+                    number.Slider._GuiInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = at });
+                    number.Slider._GuiInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = at });
+                }
+                catch (Exception e) { Check(false, $"{name}: the slider throws {e.Message}"); return; }
+                Check(Math.Abs(Value() - (double.IsNaN(wanted) ? number.Slider.Value : wanted)) < 1e-4, $"{name}: the slider at {share} gives {Value()}");
+            }
+            if (row.IsVisibleInTree()) Type(number.Field, option.Min);
+        }
+        else if (row is SeedRow seed)
+        {
+            double before = Value();
+            for (int i = 0; i < 3 && Value() == before; i++) seed.Dice.EmitSignal(BaseButton.SignalName.Pressed);
+            Check(Value() != before, $"{name}: the dice do nothing");
+            if (row.IsVisibleInTree()) Type(seed.Field, 1234);
+        }
+        else if (row is SwitchRow flip)
+        {
+            double before = Value();
+            flip.Switch._GuiInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true });
+            flip.Switch._GuiInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false });
+            Check(Value() != before, $"{name}: the switch does nothing");
+        }
+
+        void Type(NumberField field, double wanted)
+        {
+            field.GrabFocus();
+            field.Text = NumberField.Number(option, wanted, false);
+            field.ReleaseFocus();
+            Check(Math.Abs(Value() - wanted) < 1e-4, $"{name}: typing {wanted} gives {Value()}");
+        }
     }
 
     private async Task MouseAndKeys()
