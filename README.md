@@ -1,0 +1,77 @@
+# Christmas Tree Designer
+
+Design a Christmas tree in 3D: the tree, its ornaments, lights, garlands and topper, what lies under it and the place it
+stands in. Godot 4.7 (C#). Everything is procedural: there are no models, textures or other assets.
+
+![Classic](Previews/classic.png)
+
+## What can be designed
+
+| Section | Options |
+| --- | --- |
+| Tree | Fir, spruce, pine, tinsel, paper or wooden slats; height, width, fullness, layers, density, droop, irregularity, needles; colours, snow of any colour, sparkle |
+| Ornaments | Up to 12 sets of 12 kinds (balls, teardrops, icicles, stars, hearts, snowflakes, bells, candy canes, pinecones, bows, gifts, gingerbread men), each with count, size, palette, finish, pattern and placement (even, random, spiral, rows, clusters; height range; depth). Or **hang by hand** |
+| Lights | Up to 12 strings of 6 kinds of bulbs, with palette, brightness, path (spiral, vertical, zigzag, scattered) and effect (twinkle, blink, chase, fade, wave, sparkle, candlelight). They really light the tree and the room |
+| Garlands | Tinsel, beads, ribbon, popcorn, paper chain or stars, wound around or in swags |
+| Topper | Star, Moravian star, snowflake, angel, bow or spire, with an inner glow |
+| Base | Stand, tree skirt, up to 40 gifts, a toy train |
+| Scene | Living room with a fireplace, winter forest or studio; room light, snowfall, glow, exposure, background blur, turntable |
+
+**Presets** has 15 finished trees and a bare one to start from, **Surprise me** makes up a new one. Any design can be undone,
+saved, or copied as text (`Ctrl+C`) and pasted by someone else (`Ctrl+V`).
+
+## Keys
+
+| | |
+| --- | --- |
+| Drag, wheel, right drag | Turn, zoom, look higher or lower |
+| Double-click an option's name, click its number | Reset it, type a value |
+| `R` | Surprise me |
+| `Ctrl+Z` / `Ctrl+Y`, `Ctrl+S` / `Ctrl+O` | Undo / redo, save / open |
+| `Tab`, `H` | Open or close the panel, show only the tree |
+| `L`, `Space`, `Home` | Lights out, turn by itself, back to the front |
+| `P`, `F11`, `F1` | Save a picture, full screen, help |
+
+Designs are kept in `user://designs/` (on Windows under `%APPDATA%\Godot\app_userdata\Christmas Tree Designer\`), as JSON
+with a small picture; the design you were working on is there again at the next start. Pictures go to `Christmas trees` in the user's Pictures folder. If it runs slowly, lower the quality
+in the toolbar.
+
+## Code
+
+```
+Scripts/
+  Core/       TreeDesign (the design: plain data, saved as JSON), Options (attributes describing each option), TreeShape
+              (branches, twigs, surface, places to hang things), Stage (rebuilds the parts whose section changed),
+              MeshKit, OrbitCamera, Quality, Rng, Main, SessionWindow
+  Tree/ Ornaments/ Lights/ Scenery/   the parts of the stage, each made from the design and the TreeShape
+  App/        Session (undo, redo), DesignFiles, Presets, RandomDesign, Photographer, command line, SelfTest
+  UI/         the interface; Inspector builds the rows of options from the attributes
+Shaders/
+Previews/     the pictures of the presets, rendered by the program itself
+```
+
+A new option is a property with an `[Option]` attribute in `TreeDesign.cs`: the panel, saving, undo and range checks
+follow from it. A new preset is an entry in `Presets.cs`.
+
+## Running and testing
+
+Godot console executable below: `C:\Program Files\Godot_v4.7.1-stable_mono_win64\Godot_v4.7.1-stable_mono_win64_console.exe`.
+
+```
+dotnet build
+"<console exe>" --headless --path . --import          once, and after adding a shader or script
+"<console exe>" --path .                              the program
+"<console exe>" --headless --path . -- --test         self-tests, exit code 0 or 1
+```
+
+Runs that open a window by themselves go through the launcher, which keeps them on the second monitor without taking the
+focus or the mouse:
+
+```
+python tools/run_in_background.py "<console exe>" --path . -- --preset=classic --screenshot=out.png
+python tools/run_in_background.py "<console exe>" --path . -- --previews       renders Previews/ (--previews=classic: one)
+```
+
+Other arguments: `--design=file.json`, `--random=seed`, `--camera=yaw,pitch,zoom,target`, `--time=seconds`, `--ui`,
+`--tab=Lights`, `--dialog=presets`, `--quality=low`, `--size=1280x720`, `--window=offscreen`; all are listed in
+`Scripts/Core/Main.cs`.

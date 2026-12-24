@@ -1,0 +1,42 @@
+using System;
+using Godot;
+
+namespace ChristmasTree;
+
+/// <summary>Short messages that appear at the bottom and go away by themselves.</summary>
+public partial class Toasts : VBoxContainer
+{
+    private const int Most = 3;
+
+    public Toasts() { Alignment = AlignmentMode.End; MouseFilter = MouseFilterEnum.Ignore; this.Gap(8); }
+
+    public void Show(string text, string icon = "check", string action = null, Action act = null, bool isProblem = false)
+    {
+        while (GetChildCount() >= Most) { var oldest = GetChild(0); RemoveChild(oldest); oldest.QueueFree(); }
+        var toast = new Glass(8, 12, 0.9f) { SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
+        if (act == null) toast.MouseFilter = MouseFilterEnum.Ignore;
+        var row = new HBoxContainer { CustomMinimumSize = new(0, 28), MouseFilter = MouseFilterEnum.Ignore }.Gap(10);
+        row.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore });
+        row.AddChild(new TextureRect
+        {
+            Texture = Icons.Get(icon), Modulate = isProblem ? Skin.Danger : Skin.Gold, CustomMinimumSize = new(18, 18), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore,
+        });
+        row.AddChild(Skin.Label(text));
+        if (act != null)
+        {
+            var button = Skin.Button(action);
+            button.Pressed += () => { act(); toast.QueueFree(); };
+            row.AddChild(button);
+        }
+        row.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore });
+        toast.AddChild(row);
+        AddChild(toast);
+        toast.Modulate = new(1, 1, 1, 0);
+        var tween = toast.CreateTween();
+        tween.TweenProperty(toast, "modulate:a", 1f, 0.15);
+        tween.TweenInterval(act != null ? 9 : isProblem ? 5 : 3);
+        tween.TweenProperty(toast, "modulate:a", 0f, 0.4);
+        tween.TweenCallback(Callable.From(toast.QueueFree));
+    }
+}

@@ -1,0 +1,6 @@
+.godot/
+bin/
+obj/
+*.tmp
+*.log
+/shots/
