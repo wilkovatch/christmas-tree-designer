@@ -23,7 +23,7 @@ public sealed partial class SelfTest
     private readonly string _only;
     private readonly Language[] _languages;
 
-    /// <summary>With a filter, only the parts with it in their names run; with a language, those about languages test only that one.</summary>
+    /// <summary>With a filter, only the parts with it in their names run, or with a minus before it all the others; with a language, those about languages test only that one.</summary>
     public SelfTest(Main main, string only, Language language) { _main = main; _only = only; _languages = language == null ? Texts.Languages : [language]; }
 
     private Session Session => _main.Session;
@@ -58,7 +58,7 @@ public sealed partial class SelfTest
             OS.RemoveLogger(_errors);
             if (Directory.Exists(folder)) Directory.Delete(folder, true);
         }
-        if (_checks == 0) Check(false, $"no part has \"{_only}\" in its name");
+        if (_checks == 0) Check(false, $"no part fits \"{_only}\"");
         GD.Print(_failures == 0 ? $"All {_checks} checks passed" : $"{_failures} of {_checks} checks FAILED");
         return _failures == 0;
     }
@@ -69,7 +69,7 @@ public sealed partial class SelfTest
 
     private async Task TestAsync(string part, Func<Task> body)
     {
-        if (!part.Contains(_only)) return;
+        if (_only.StartsWith('-') ? part.Contains(_only[1..]) : !part.Contains(_only)) return;
         _part = part; _shown = 0;
         int before = _failures, checks = _checks;
         _errors.Clear();

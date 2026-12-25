@@ -48,7 +48,7 @@ public static class Photographer
     }
 
     /// <summary>Where the user finds the pictures (the tests use another folder).</summary>
-    public static string Folder { get; set; } = Path.Combine(OS.GetSystemDir(OS.SystemDir.Pictures), "Christmas trees");
+    public static string Folder { get; set; } = Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyPictures, System.Environment.SpecialFolderOption.DoNotVerify), "Christmas trees");
 
     /// <summary>Saves a picture in the user's Pictures folder under a name that is still free, and returns its path.</summary>
     public static string Save(Image image, string name)

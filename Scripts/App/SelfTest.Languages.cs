@@ -15,7 +15,7 @@ public sealed partial class SelfTest
     private void Translations()
     {
         var entries = TextList.All();
-        Check(entries.Count > 300, $"only {entries.Count} texts are found in the code");
+        Check(entries.Count > (TextList.HasSources ? 300 : 150), $"only {entries.Count} texts are found in the code");
         var known = entries.SelectMany(e => new[] { e.Text, e.Text + "|" + e.Context }).ToHashSet();
         foreach (var language in Foreign)
         {
@@ -24,13 +24,15 @@ public sealed partial class SelfTest
             foreach (var text in entries.Where(e => !table.ContainsKey(e.Text) && !table.ContainsKey(e.Text + "|" + e.Context)).Select(e => $"{e.Text}|{e.Context}").Distinct())
                 Check(false, $"{language.Code}: \"{text}\" is not translated");
             Texts.Use(language);
+            // Japanese and Chinese need a font of the system, which not every computer has
+            bool hasFont = language.Fonts.Length == 0 || OS.GetSystemFonts().Intersect(language.Fonts).Any();
             foreach (var (key, text) in table)
             {
-                Check(known.Contains(key), $"{language.Code}: \"{key}\" is translated but not used");
+                Check(!TextList.HasSources || known.Contains(key), $"{language.Code}: \"{key}\" is translated but not used");
                 Check(text.Trim() == text && text != "", $"{language.Code}: \"{key}\" is empty or has spaces around it");
                 Check(Slots(key) == Slots(text), $"{language.Code}: \"{key}\" has other values in it: \"{text}\"");
                 foreach (var font in new[] { Skin.Regular, Skin.Bold, Skin.Serif })
-                    Check(text.EnumerateRunes().All(rune => font.HasChar(rune.Value)), $"{language.Code}: no font has all the characters of \"{text}\"");
+                    Check(!hasFont || text.EnumerateRunes().All(rune => font.HasChar(rune.Value)), $"{language.Code}: no font has all the characters of \"{text}\"");
             }
             string date = new DateTime(2026, 12, 24, 18, 5, 0).ToString(Texts.T("d MMM yyyy, HH:mm", "date"), Texts.Culture);
             Check(new[] { "24", "2026", "18:05" }.All(date.Contains), $"{language.Code}: a date is written {date}");

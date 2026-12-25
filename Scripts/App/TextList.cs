@@ -9,7 +9,8 @@ namespace ChristmasTree;
 
 /// <summary>
 /// All the texts that need a translation, for the tests and for translators (--texts). They come from the options, the
-/// values of their enums, the named lists, and the T("...") and F("...") in the source code, so it works in the project only.
+/// values of their enums, the named lists, and the T("...") and F("...") in the source code, which only the project has:
+/// the exported program knows only the others.
 /// </summary>
 public static partial class TextList
 {
@@ -17,6 +18,11 @@ public static partial class TextList
     public sealed record Entry(string Text, string Context, string Where);
 
     private static readonly Type[] Options = [typeof(TreeOptions), typeof(OrnamentLayer), typeof(LightString), typeof(Garland), typeof(TopperOptions), typeof(BaseOptions), typeof(SceneOptions), typeof(HangBrush)];
+
+    private static string SourceFolder => ProjectSettings.GlobalizePath("res://Scripts");
+
+    /// <summary>Whether the source code is there: not in the exported program.</summary>
+    public static bool HasSources => OS.HasFeature("editor") && Directory.Exists(SourceFolder);
 
     public static List<Entry> All()
     {
@@ -38,7 +44,8 @@ public static partial class TextList
         foreach (var preset in Presets.All.Append(Presets.BareTree)) { all.Add(new(preset.Name, "preset", "name of a finished design")); all.Add(new(preset.About, "preset", $"about the design \"{preset.Name}\"")); }
         foreach (var palette in Palettes.All) all.Add(new(palette.Name, "palette", "name of a set of colors"));
         foreach (var name in RandomDesign.Names) all.Add(new(name, "surprise", "name of a random design"));
-        foreach (var file in Directory.GetFiles(ProjectSettings.GlobalizePath("res://Scripts"), "*.cs", SearchOption.AllDirectories).Order())
+        if (!HasSources) return all.Distinct().ToList();
+        foreach (var file in Directory.GetFiles(SourceFolder, "*.cs", SearchOption.AllDirectories).Order())
         {
             string code = File.ReadAllText(file);
             if (Path.GetFileName(file) is not "Texts.cs" and var name && (name.StartsWith("TextList") || !code.Contains("using static ChristmasTree.Texts;"))) continue;
@@ -53,6 +60,6 @@ public static partial class TextList
     private static partial Regex Call();
 
     /// <summary>One line for each text: the text, its contexts and where it is.</summary>
-    public static string Describe() => string.Join("\n", All().GroupBy(e => e.Text).Select(g =>
+    public static string Describe() => !HasSources ? throw new InvalidOperationException("--texts needs the source code: run it in the project") : string.Join("\n", All().GroupBy(e => e.Text).Select(g =>
         $"{g.Key}\t{string.Join(", ", g.Select(e => e.Context).Where(c => c != null).Distinct())}\t{string.Join("; ", g.Select(e => e.Where).Distinct())}"));
 }

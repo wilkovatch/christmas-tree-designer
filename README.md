@@ -5,6 +5,9 @@ stands in. Godot 4.7 (C#). Everything is procedural: there are no models, textur
 
 ![Classic](Previews/classic.png)
 
+**Download** the latest build for Windows or Linux (x86_64) from the [releases](../../releases) and extract it, or run the project
+from its source (see [Building](#building)).
+
 ## What can be designed
 
 | Section | Options |
@@ -72,6 +75,14 @@ self-tests name it. They also find texts that never went through `T()`, and thos
 `--texts=list.txt` writes a list of all texts with their contexts. A new language is a line in `Texts.Languages` and its file.
 Saved designs are the same in every language; only the name of a design stays as it was given. Messages on the command line are in English.
 
+## Building
+
+The project needs [Godot 4.7.1 .NET](https://godotengine.org/download) and the .NET 9 SDK. Open `project.godot` in the Godot editor
+to run it, or export it with the *Windows Desktop* and *Linux* presets.
+
+Every push to `master` that changes the program tests and builds both versions and publishes them as a GitHub release, see
+[release.yml](.github/workflows/release.yml). The version number is the one in [ChristmasTree.csproj](ChristmasTree.csproj).
+
 ## Running and testing
 
 Godot console executable below: `C:\Program Files\Godot_v4.7.1-stable_mono_win64\Godot_v4.7.1-stable_mono_win64_console.exe`.
@@ -81,7 +92,7 @@ dotnet build
 "<console exe>" --headless --path . --import          once, and after adding a shader or script
 "<console exe>" --path .                              the program
 "<console exe>" --headless --path . -- --test         self-tests, exit code 0 or 1
-                                                      (--test=room: only the parts with "room" in their names;
+                                                      (--test=room: only the parts with "room" in their names, --test=-room: the others;
                                                       --language=de: of those about languages, only German)
 ```
 
@@ -96,3 +107,8 @@ python tools/run_in_background.py "<console exe>" --path . -- --previews       r
 Other arguments: `--design=file.json`, `--random=seed`, `--camera=yaw,pitch,zoom,target`, `--time=seconds`, `--ui`,
 `--tab=Lights`, `--dialog=presets`, `--quality=low`, `--language=ja`, `--size=1280x720`, `--window=offscreen`; all are listed in
 `Scripts/Core/Main.cs`.
+
+## License
+
+Christmas Tree Designer is released under the MIT license, see [License.txt](License.txt). The builds also contain the Godot Engine and
+the .NET runtime; their licenses are in the `Third-party notices.txt` that comes with each build.

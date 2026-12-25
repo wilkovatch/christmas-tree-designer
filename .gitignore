@@ -4,3 +4,5 @@ obj/
 *.tmp
 *.log
 /shots/
+/build/
+/dist/

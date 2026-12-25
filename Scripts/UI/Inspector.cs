@@ -15,7 +15,7 @@ public partial class Inspector : VBoxContainer
 {
     /// <summary>The width that is left for the control beside the name.</summary>
     public const int ControlWidth = 194;
-    private const int LeastLabelWidth = 108, MostLabelWidth = 160;
+    private const int LeastLabelWidth = 108, MostLabelWidth = 170;
 
     /// <summary>The width of the names of the options, as wide as the longest one of the language needs.</summary>
     public static int LabelWidth { get; private set; } = LeastLabelWidth;

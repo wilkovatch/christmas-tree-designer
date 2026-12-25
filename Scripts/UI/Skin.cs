@@ -13,7 +13,8 @@ public static class Skin
     // Theme type variations of Button
     public const string Primary = "PrimaryButton", Ghost = "GhostButton", Tile = "TileButton", Segment = "SegmentButton", Rail = "RailButton", Card = "CardButton", Item = "ItemButton";
 
-    private static readonly string[] Common = ["Inter", "Noto Sans", "Helvetica Neue", "DejaVu Sans"], Sans = ["Segoe UI Variable Text", "Segoe UI"];
+    // on Linux often only DejaVu Sans is there, too wide for the panel: Godot's own font, which stands in for all of these, fits better
+    private static readonly string[] Common = ["Inter", "Noto Sans", "Helvetica Neue"], Sans = ["Segoe UI Variable Text", "Segoe UI"];
     public static Font Regular { get; private set; }
     public static Font Bold { get; private set; }
     public static Font Serif { get; private set; }
