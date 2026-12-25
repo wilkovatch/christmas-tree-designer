@@ -190,7 +190,7 @@ public partial class Caption : Label
 
     public Caption(string text, string tip)
     {
-        Text = text; TooltipText = (tip == "" ? "" : tip + "\n") + T("Double-click to reset");
+        Text = Skin.InLines(text, Inspector.LabelWidth - ArrowWidth); AddThemeConstantOverride("line_spacing", -2); TooltipText = (tip == "" ? "" : tip + "\n") + T("Double-click to reset");
         CustomMinimumSize = new(Inspector.LabelWidth, 26); VerticalAlignment = VerticalAlignment.Center;
         MouseFilter = MouseFilterEnum.Pass;
         AddThemeColorOverride("font_color", new Color(Skin.Text, 0.88f));
@@ -222,11 +222,13 @@ public partial class Dropdown : Button
     public IReadOnlyList<string> Names => _names;
     private readonly string[] _names;
     private int _index = -1;
+    /// <summary>The room for a name beside the arrow.</summary>
+    public const int TextWidth = Inspector.ControlWidth - 46;
 
     public Dropdown(string[] names)
     {
-        _names = names;
-        FocusMode = FocusModeEnum.None; Alignment = HorizontalAlignment.Left; CustomMinimumSize = new(0, 28); SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _names = names.Select(name => Skin.InLines(name, TextWidth)).ToArray();
+        FocusMode = FocusModeEnum.None; Alignment = HorizontalAlignment.Left; CustomMinimumSize = new(0, _names.Any(name => Skin.LinesOf(name) > 1) ? Mathf.Ceil(2 * Skin.Regular.GetHeight(14)) + 14 : 28); SizeFlagsVertical = SizeFlags.ShrinkCenter;
         Icon = Icons.Get("chevron-down"); IconAlignment = HorizontalAlignment.Right;
         AddThemeConstantOverride("icon_max_width", 14);
         this.Fill();
@@ -258,15 +260,21 @@ public partial class Choices : GridContainer
     public event Action<int> Picked;
     private readonly List<Button> _buttons = new();
 
-    private const int TileGap = 6, SmallestText = 10, ReadableText = 11;
+    private const int TileGap = 6, TileHeight = 58, LineHeight = 15, SmallestText = 10, ReadableText = 11;
 
-    /// <summary>Tiles with pictures in a width, in fewer columns than wanted when the names are long.</summary>
+    /// <summary>Tiles with pictures in a width, in fewer columns than wanted when the names are long. Names that are still too long take two lines.</summary>
     public static Choices Tiles(string[] names, string[] icons, float width, int columns)
     {
         if (columns > 3 && names.Any(name => Skin.WidthOf(name, ReadableText) > TileWidth(width, columns))) columns = 3;
         var tiles = new Choices(names, icons, columns);
         // each as large as it can be: one long name does not make the others small
-        for (int i = 0; i < names.Length; i++) tiles._buttons[i].AddThemeFontSizeOverride("font_size", Skin.SizeToFit([names[i]], TileWidth(width, columns), 12, SmallestText));
+        for (int i = 0; i < names.Length; i++)
+        {
+            var tile = tiles._buttons[i];
+            tile.Text = Skin.InLines(names[i], TileWidth(width, columns), ReadableText);
+            tile.AddThemeFontSizeOverride("font_size", Skin.SizeToFit([tile.Text], TileWidth(width, columns), 12, SmallestText));
+            tile.CustomMinimumSize = new(0, TileHeight + (Skin.LinesOf(tile.Text) - 1) * LineHeight);
+        }
         return tiles;
     }
 
@@ -282,7 +290,7 @@ public partial class Choices : GridContainer
             int index = i;
             var button = Skin.Button(names[i], icons?[i], icons == null ? Skin.Segment : Skin.Tile).Fill();
             button.ToggleMode = true; button.ClipText = true;
-            button.CustomMinimumSize = new(0, icons == null ? 26 : 58);
+            button.CustomMinimumSize = new(0, icons == null ? 26 : TileHeight);
             if (icons != null) { button.IconAlignment = HorizontalAlignment.Center; button.VerticalIconAlignment = VerticalAlignment.Top; button.TooltipText = names[i]; }
             button.Pressed += () => Picked?.Invoke(index);
             _buttons.Add(button);

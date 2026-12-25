@@ -51,9 +51,10 @@ public partial class DesignPanel : Glass
         columns.AddChild(rail);
         foreach (var section in Enum.GetValues<Section>())
         {
-            var tab = Skin.Button(T(section), section.ToString().ToLowerInvariant(), Skin.Rail);
+            // on two lines rather than in tiny letters
+            var tab = Skin.Button(Skin.InLines(T(section), ClosedWidth - 16, 10), section.ToString().ToLowerInvariant(), Skin.Rail);
             tab.AddThemeFontSizeOverride("font_size", Skin.SizeToFit([tab.Text], ClosedWidth - 16, 11, 9));
-            tab.ToggleMode = true; tab.CustomMinimumSize = new(0, 60);
+            tab.ToggleMode = true; tab.CustomMinimumSize = new(0, Skin.LinesOf(tab.Text) > 1 ? 72 : 60);
             tab.IconAlignment = HorizontalAlignment.Center; tab.VerticalIconAlignment = VerticalAlignment.Top;
             tab.Pressed += () => { Open(section); if (!IsOpen) Toggle(); };
             _tabs[section] = tab;
@@ -105,6 +106,7 @@ public partial class DesignPanel : Glass
         _hangOptions.AddChild(_brush);
         var row = new HBoxContainer { CustomMinimumSize = new(0, 34) };
         row.AddChild(_hangCount = Skin.Label("", 13, Skin.Muted).Fill());
+        _hangCount.AutowrapMode = TextServer.AutowrapMode.WordSmart; _hangCount.MaxLinesVisible = 2; _hangCount.VerticalAlignment = VerticalAlignment.Center;
         row.AddChild(_removeAll = Skin.Button(T("Remove all"), "trash", Skin.Ghost));
         _removeAll.Pressed += _hang.RemoveAll;
         _hangOptions.AddChild(row);
@@ -201,7 +203,7 @@ public partial class DesignPanel : Glass
         int count = _session.Design.Placed.Count;
         _hangButton.Text = _hang.On ? T("Done hanging") : count > 0 ? $"{T("Hang by hand")} ({count})" : T("Hang by hand");
         _hangButton.Icon = Icons.Get(_hang.On ? "check" : "hang");
-        _hangCount.Text = count == 0 ? T("None hung by hand yet") : F("Hung by hand: {0}", count);
+        _hangCount.Text = Skin.InLines(count == 0 ? T("None hung by hand yet") : F("Hung by hand: {0}", count), Inspector.RowWidth - 6 - _removeAll.GetCombinedMinimumSize().X, 13);
         _removeAll.Disabled = count == 0;
     }
 }

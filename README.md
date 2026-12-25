@@ -73,6 +73,8 @@ enum values, presets and palettes are translated without that. `Languages/<code>
 To correct a word, change it there. After adding a text to the code, add it to every file: until then it shows in English and the
 self-tests name it. They also find texts that never went through `T()`, and those that do not fit their place on the screen.
 `--texts=list.txt` writes a list of all texts with their contexts. A new language is a line in `Texts.Languages` and its file.
+Translate with the full, natural names: those too long for one line are divided between their words (`Skin.InLines`), and
+`--test=room` tells what still does not fit.
 Saved designs are the same in every language; only the name of a design stays as it was given. Messages on the command line are in English.
 
 ## Building

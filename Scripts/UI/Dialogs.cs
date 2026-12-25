@@ -38,7 +38,7 @@ public static class Dialogs
         var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         scroll.AddChild(grid);
         int rows = (cards.Count + columns - 1) / columns;
-        float height = rows * (PictureCard.Height + 10) - 10;
+        float height = Enumerable.Range(0, rows).Sum(row => cards.Skip(row * columns).Take(columns).Max(card => card.CustomMinimumSize.Y) + 10) - 10;
         scroll.CustomMinimumSize = new(Math.Min(columns, Math.Max(cards.Count, 3)) * (PictureCard.Width + 10) + (height > room ? 4 : -10), Math.Min(height, room));
         return scroll;
     }
@@ -110,21 +110,32 @@ public partial class PictureCard : Button
 {
     public const float Width = 142, Height = 236;
     private const float PictureHeight = 164;
+    private const int MostLines = 3;
 
     public PictureCard(string name, string about, Texture2D picture, TreeDesign design)
     {
-        ThemeTypeVariation = Skin.Card; FocusMode = FocusModeEnum.None; CustomMinimumSize = new(Width, Height); 
+        // long names and descriptions make it higher
+        name = Skin.InLines(name, Width - 14, 14, Skin.Bold);
+        int nameLines = Skin.LinesOf(name), aboutLines = Math.Clamp(LinesIn(about, Width - 12), 2, MostLines);
+        ThemeTypeVariation = Skin.Card; FocusMode = FocusModeEnum.None; CustomMinimumSize = new(Width, Height + (nameLines - 1) * 18 + (aboutLines - 2) * 16);
         var rows = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore }.Gap(0);
         rows.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect, LayoutPresetMode.KeepSize, 6);
         AddChild(rows);
         rows.AddChild(new Picture { Texture = picture, Design = design, CustomMinimumSize = new(0, PictureHeight), MouseFilter = MouseFilterEnum.Ignore });
         var title = Skin.Label(name, 14, null, Skin.Bold); var detail = Skin.Label(about, 12, Skin.Muted);
-        title.CustomMinimumSize = new(0, 24);
-        detail.AutowrapMode = TextServer.AutowrapMode.WordSmart; detail.MaxLinesVisible = 2; detail.VerticalAlignment = VerticalAlignment.Top; detail.SizeFlagsVertical = SizeFlags.ExpandFill;
+        title.CustomMinimumSize = new(0, 24 + (nameLines - 1) * 18); title.AddThemeConstantOverride("line_spacing", -2);
+        detail.AutowrapMode = TextServer.AutowrapMode.WordSmart; detail.MaxLinesVisible = MostLines; detail.VerticalAlignment = VerticalAlignment.Top; detail.SizeFlagsVertical = SizeFlags.ExpandFill;
         detail.AddThemeConstantOverride("line_spacing", -2);
         title.ClipText = true;
         foreach (var label in new[] { title, detail }) { label.HorizontalAlignment = HorizontalAlignment.Center; label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; }
         rows.AddChild(title); rows.AddChild(detail);
+    }
+
+    private static int LinesIn(string text, float width)
+    {
+        using var paragraph = new TextParagraph { Width = width, BreakFlags = TextServer.LineBreakFlag.Mandatory | TextServer.LineBreakFlag.WordBound | TextServer.LineBreakFlag.Adaptive };
+        paragraph.AddString(text, Skin.Regular, 12);
+        return paragraph.GetLineCount();
     }
 
     private sealed partial class Picture : Control

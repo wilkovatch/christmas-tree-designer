@@ -50,6 +50,8 @@ public sealed partial class SelfTest
             Test("translations", Translations);
             await TestAsync("nothing left in English", NothingForgotten);
             await TestAsync("changing the language", SwitchLanguage);
+            await TestAsync("names in two lines", NamesInTwoLines);
+            await TestAsync("room for long names", RoomForLongNames);
             await TestAsync("room for every language", RoomForTexts);
             await TestAsync("stage builds", StageBuilds);
         }

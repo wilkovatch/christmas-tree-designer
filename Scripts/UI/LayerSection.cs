@@ -35,6 +35,7 @@ public partial class LayerSection : VBoxContainer
         var options = new VBoxContainer().Gap(6);
         var bar = new HBoxContainer { CustomMinimumSize = new(0, 34) }.Gap(1);
         bar.AddChild(_title = Skin.Label("", 15, Skin.GoldBright, Skin.Bold).Fill());
+        _title.AddThemeConstantOverride("line_spacing", -3);
         _title.ClipText = true; _title.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         bar.AddChild(_up = Tool("up", T("Move up"), () => Move(-1)));
         bar.AddChild(_down = Tool("down", T("Move down"), () => Move(1)));
@@ -97,9 +98,22 @@ public partial class LayerSection : VBoxContainer
         _add.Disabled = _copy.Disabled = full;
         _add.TooltipText = full ? F("There can be {0} sets", TreeDesign.MaxLayers) : "";
         if (list.Count == 0) return;
-        _title.Text = DesignRules.TitleOf(list[Selected]);
+        _title.Text = TitleIn(list[Selected], Inspector.RowWidth - 4 * 33, 15, Skin.Bold);
         _up.Disabled = Selected == 0; _down.Disabled = Selected == list.Count - 1;
         if (Inspector.Target != list[Selected]) Inspector.Bind(list[Selected]); else Inspector.Refresh();
+    }
+
+    /// <summary>
+    /// The title of a set in one or two lines, as many as it takes with any number: otherwise the panel would jump while the
+    /// number is dragged.
+    /// </summary>
+    public static string TitleIn(object layer, float width, int size = 14, Font font = null)
+    {
+        string title = DesignRules.TitleOf(layer);
+        int number = title.LastIndexOf('×');
+        if (number < 0) return Skin.InLines(title, width, size, font);
+        string widest = Skin.InLines(title[..number] + "× 888", width, size, font);
+        return widest[..widest.LastIndexOf('×')] + title[number..];
     }
 
     public static bool IsOn(object layer) => (bool)layer.GetType().GetProperty("Enabled").GetValue(layer);
@@ -127,7 +141,7 @@ public partial class LayerCard : Button
         row.AddChild(_icon = new TextureRect { CustomMinimumSize = new(26, 26), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore });
         var text = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore }.Gap(-2).Fill();
         text.AddChild(_title = Skin.Label("")); text.AddChild(_detail = Skin.Label("", 12, Skin.Muted));
-        foreach (var label in new[] { _title, _detail }) { label.ClipText = true; label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; }
+        foreach (var label in new[] { _title, _detail }) { label.AddThemeConstantOverride("line_spacing", -3); label.ClipText = true; label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; }
         row.AddChild(text);
         _chips = new Control { CustomMinimumSize = new(50, 0), MouseFilter = MouseFilterEnum.Ignore };
         _chips.Draw += () =>
@@ -150,7 +164,10 @@ public partial class LayerCard : Button
         var tint = _colors[0];
         while (tint.Luminance < 0.22f) tint = tint.Lightened(0.15f);
         _icon.Modulate = tint;
-        _title.Text = DesignRules.TitleOf(layer); _detail.Text = DesignRules.DetailOf(layer);
+        // all but the margins, the picture, the colours, the eye and the gaps between them
+        float room = Inspector.RowWidth - 11 - 6 - 26 - 50 - 32 - 3 * 10;
+        _title.Text = LayerSection.TitleIn(layer, room); _detail.Text = Skin.InLines(DesignRules.DetailOf(layer), room, 12);
+        CustomMinimumSize = new(0, 48 + 16 * (Skin.LinesOf(_title.Text) + Skin.LinesOf(_detail.Text) - 2));
         _eye.Icon = Icons.Get(on ? "eye" : "eye-off"); _eye.TooltipText = on ? T("Hide") : T("Show", "layer");
         foreach (var part in new CanvasItem[] { _title, _detail, _chips, _icon }) part.SelfModulate = new(1, 1, 1, on ? 1 : 0.4f);
         _chips.QueueRedraw();

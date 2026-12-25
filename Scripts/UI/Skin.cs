@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Godot;
 
@@ -35,7 +36,50 @@ public static class Skin
     /// <summary>A font for the name of a language in its own writing, whatever the current one is.</summary>
     public static Font FontOf(Language language) => language.Fonts.Length == 0 ? Regular : MakeFont(400, language.Fonts);
 
-    public static float WidthOf(string text, int size = 14, Font font = null) => (font ?? Regular).GetStringSize(text, fontSize: size).X;
+    /// <summary>The width of a text, of its longest line when it has several.</summary>
+    public static float WidthOf(string text, int size = 14, Font font = null) => text.Split('\n').Max(line => (font ?? Regular).GetStringSize(line, fontSize: size).X);
+
+    public static int LinesOf(string text) => text.Count(c => c == '\n') + 1;
+
+    // what belongs to the word before it, so that no line begins with it
+    private const string Trailing = "×·のをにはがとでもへや、。・ー：）」";
+
+    /// <summary>A name as it is when it fits in a width, otherwise in two lines that are as even as its words allow.</summary>
+    public static string InLines(string text, float width, int size = 14, Font font = null)
+    {
+        if (WidthOf(text, size, font) <= width) return text;
+        string best = text; float least = WidthOf(text, size, font);
+        foreach (int at in BreaksOf(text))
+        {
+            if (at <= 0 || at >= text.Length || Trailing.Contains(text[at])) continue;
+            // the × stays with its number, and a word of one letter with the word after it
+            string first = text[..at].TrimEnd(' ');
+            if (first.EndsWith('×') || first.Length > 1 && first[^2] == ' ' && char.IsLetter(first[^1])) continue;
+            string lines = text[..at].TrimEnd(' ') + "\n" + text[at..]; float wide = WidthOf(lines, size, font);
+            if (wide < least) { best = lines; least = wide; }
+        }
+        return best;
+    }
+
+    /// <summary>Where a line can begin: after spaces and hyphens, and between the words of languages that write without spaces.</summary>
+    private static IEnumerable<int> BreaksOf(string text)
+    {
+        for (int i = 1; i < text.Length; i++) if (text[i - 1] is ' ' or '-') yield return i;
+        if (Texts.Current.Fonts.Length == 0) yield break;
+        // the start and the end of every word; Godot counts an emoji as one character, C# as two
+        var starts = new List<int> { 0 };
+        foreach (var rune in text.EnumerateRunes()) starts.Add(starts[^1] + rune.Utf16SequenceLength);
+        var words = TextServerManager.GetPrimaryInterface().StringGetWordBreaks(text, Texts.Current.Code).Select(at => starts[at]).ToArray();
+        for (int i = 2; i + 1 < words.Length; i += 2)
+        {
+            int at = words[i];
+            // foreign words that the dictionary does not know fall into pieces, some of a single letter: the best place is after a long vowel
+            bool isPiece = IsKatakana(text[at]) && IsKatakana(text[at - 1]) && text[at - 1] != 'ー' && (text.Contains('ー') || at - words[i - 2] == 1 || words[i + 1] - at == 1);
+            if (!isPiece) yield return at;
+        }
+
+        static bool IsKatakana(char c) => c is >= 'ァ' and <= 'ー';
+    }
 
     /// <summary>The largest size at which all the texts fit in a width, at least the smallest one given.</summary>
     public static int SizeToFit(string[] texts, float width, int size, int smallest)

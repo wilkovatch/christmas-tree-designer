@@ -146,7 +146,7 @@ public partial class SeedRow : OptionRow
     {
         Field = new NumberField(Option, true) { CustomMinimumSize = new(66, 28) };
         Field.Entered += value => Set((int)value, true);
-        Dice = Skin.Button(T("Another"), "dice", null, T("Try another variation"));
+        Dice = Skin.Button(Skin.InLines(T("Another"), Inspector.ControlWidth - 66 - 6 - 53), "dice", null, T("Try another variation"));
         Dice.Alignment = HorizontalAlignment.Left;
         Dice.Pressed += () => Set(System.Random.Shared.Next(1, 10000), true);
         Line(Caption, Dice.Fill(), Field);

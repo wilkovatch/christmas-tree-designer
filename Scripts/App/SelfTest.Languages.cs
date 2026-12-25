@@ -161,6 +161,65 @@ public sealed partial class SelfTest
         Check(DesignFiles.LoadSettings().Language == "pl", "the language is not kept");
     }
 
+    /// <summary>Names that are too long for one line are divided between their words, wherever that makes the lines most even.</summary>
+    private async Task NamesInTwoLines()
+    {
+        _main.Speak(Texts.Find("it")); await Frames(1);
+        Divided("Omino di pan di zenzero", 0.7f, "Omino di pan\ndi zenzero");
+        Divided("Bastoncino di zucchero", 0.7f, "Bastoncino\ndi zucchero");
+        Divided("Bastoncino di zucchero", 1, "Bastoncino di zucchero");
+        Divided("Portacandele", 0.7f, "Portacandele");
+        Divided("Bastoncini × 288", 0.7f, "Bastoncini × 288"); // the number does not stand alone
+        Divided("Szkatułka z klejnotami", 0.8f, "Szkatułka\nz klejnotami");
+        _main.Speak(Texts.Find("ja")); await Frames(1);
+        Divided("蝶結びのリボン", 0.7f, "蝶結びの\nリボン");
+        Divided("ジンジャーブレッドマン × 288", 0.98f, "ジンジャー\nブレッドマン × 288");
+        Divided("🎄わたしの家のクリスマスツリー", 0.8f, "🎄わたしの家の\nクリスマスツリー");
+        _main.Speak(Texts.Find("zh")); await Frames(1);
+        Divided("玻璃尖顶装饰", 0.7f, "玻璃尖顶\n装饰", "玻璃\n尖顶装饰");
+        _main.Speak(Texts.Find("en")); await Frames(1);
+
+        void Divided(string name, float part, params string[] expected)
+        {
+            string lines = Skin.InLines(name, Skin.WidthOf(name) * part + 1);
+            Check(expected.Contains(lines), $"\"{name}\" becomes \"{lines.Replace("\n", " / ")}\"");
+        }
+    }
+
+    /// <summary>Every control that shows a name, with names longer than any language has now.</summary>
+    private async Task RoomForLongNames()
+    {
+        string[] names = ["Omino di pan di zenzero", "Christbaumspitze aus Glas", "Star", "Bonhomme en pain d’épices", "Ball", "Bell"];
+        var icons = Enum.GetValues<OrnamentType>().Take(names.Length).Select(type => Icons.NameOf(type)).ToArray();
+        var rows = new VBoxContainer { CustomMinimumSize = new(Inspector.RowWidth, 0) };
+        var tiles = Choices.Tiles(names, icons, Inspector.RowWidth, 4).Fill();
+        rows.AddChild(tiles);
+        foreach (string name in names)
+        {
+            var line = new HBoxContainer();
+            line.AddChild(new Caption(name + " " + name[..4], "")); line.AddChild(new Dropdown([name]) { Index = 0 });
+            rows.AddChild(line);
+        }
+        var cards = new HBoxContainer();
+        foreach (string name in names) cards.AddChild(new PictureCard(name, "Wooden stars, red apples, and straw under a quiet sky", null, new()));
+        Hud.AddChild(rows); Hud.AddChild(cards);
+        await Frames(3);
+        foreach (var control in Shown(rows).Concat(Shown(cards))) Check(Cut(control) is not { } problem, $"\"{TextOf(control)}\" {Cut(control)}");
+        Check(Math.Abs(rows.Size.X - Inspector.RowWidth) <= 1, $"long names make a row {rows.Size.X} wide, not {Inspector.RowWidth}");
+        Check(Shown(tiles).OfType<Button>().First().Text.Contains('\n'), "the name of a tile is not on two lines");
+        foreach (var list in Shown(rows).OfType<Dropdown>().Where(list => Skin.LinesOf(list.Text) > 1)) Check(list.Size.Y <= list.CustomMinimumSize.Y + 0.5f, $"a list is {list.Size.Y} high, not {list.CustomMinimumSize.Y}: it jumps with a long name");
+        rows.QueueFree(); cards.QueueFree();
+        foreach (var language in _languages)
+        {
+            _main.Speak(language); await Frames(1);
+            foreach (var type in Enum.GetValues<OrnamentType>())
+                foreach (int width in new[] { 150, 180, 210 })
+                    Check(new[] { 1, 9, 10, 11, 100, 288 }.Select(count => Skin.LinesOf(LayerSection.TitleIn(new OrnamentLayer { Type = type, Count = count }, width))).Distinct().Count() == 1, $"{language.Code}: the title of {type} changes its lines with the number");
+        }
+        _main.Speak(Texts.Find("en"));
+        await Frames(1);
+    }
+
     /// <summary>Looks for texts that are cut and panes that do not fit, in every language, in a usual window and in the smallest one.</summary>
     private async Task RoomForTexts()
     {
@@ -179,7 +238,7 @@ public sealed partial class SelfTest
                     Check(row.GetCombinedMinimumSize().X <= Inspector.RowWidth, $"{name} needs {row.GetCombinedMinimumSize().X}, there is room for {Inspector.RowWidth}");
                     Check(Skin.WidthOf(row.Caption.Text) <= Inspector.LabelWidth - Caption.ArrowWidth, $"{name}: \"{row.Caption.Text}\" is {Skin.WidthOf(row.Caption.Text):0} wide, there is room for {Inspector.LabelWidth - Caption.ArrowWidth}");
                     foreach (var list in row.FindChildren("*", "", true, false).OfType<Dropdown>())
-                        foreach (var text in list.Names) Check(Skin.WidthOf(text) <= Inspector.ControlWidth - 46, $"{name}: \"{text}\" is {Skin.WidthOf(text):0} wide, there is room for {Inspector.ControlWidth - 46}");
+                        foreach (var text in list.Names) Check(Skin.WidthOf(text) <= Dropdown.TextWidth, $"{name}: \"{text}\" is {Skin.WidthOf(text):0} wide, there is room for {Dropdown.TextWidth}");
                 }
                 await Everywhere(where =>
                 {
@@ -212,14 +271,17 @@ public sealed partial class SelfTest
         if (control is Label label && label.Text != "")
         {
             if (label.AutowrapMode != TextServer.AutowrapMode.Off) return label.MaxLinesVisible > 0 && label.GetLineCount() > label.MaxLinesVisible ? $"takes {label.GetLineCount()} lines of {label.MaxLinesVisible}" : null;
-            float width = label.Text.Split('\n').Max(line => Skin.WidthOf(line, label.GetThemeFontSize("font_size"), label.GetThemeFont("font")));
-            return width > label.Size.X + 1 ? $"is {width:0} wide in {label.Size.X:0}" : null;
+            float width = Skin.WidthOf(label.Text, label.GetThemeFontSize("font_size"), label.GetThemeFont("font"));
+            return width > label.Size.X + 1 ? $"is {width:0} wide in {label.Size.X:0}" : label.GetVisibleLineCount() < label.GetLineCount() ? $"shows {label.GetVisibleLineCount()} lines of {label.GetLineCount()}" : null;
         }
         if (control is Button { Text: not "" } button)
         {
             var box = button.GetThemeStylebox("normal");
             float width = Skin.WidthOf(button.Text, button.GetThemeFontSize("font_size"), button.GetThemeFont("font")), room = button.Size.X - box.GetMargin(Side.Left) - box.GetMargin(Side.Right);
             if (button.Icon != null && button.VerticalIconAlignment != VerticalAlignment.Top) room -= button.GetThemeConstant("icon_max_width") + button.GetThemeConstant("h_separation");
+            float high = Skin.LinesOf(button.Text) * button.GetThemeFont("font").GetHeight(button.GetThemeFontSize("font_size")), space = button.Size.Y - box.GetMargin(Side.Top) - box.GetMargin(Side.Bottom);
+            if (button.Icon != null && button.VerticalIconAlignment == VerticalAlignment.Top) space -= button.GetThemeConstant("icon_max_width");
+            if (high > space + 3) return $"is {high:0} high in {space:0}";
             // a button that clips needs a little more than the text
             return width > room + (button.ClipText ? -3 : 1) ? $"is {width:0} wide in {room:0}" : null;
         }

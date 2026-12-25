@@ -24,7 +24,7 @@ public partial class Toasts : VBoxContainer
         });
         var label = Skin.Label(text);
         // names of files and messages of the system can be long
-        float room = Size.X - (act != null ? 90 + Skin.WidthOf(action) : 90);
+        float room = Size.X - (act != null ? 104 + Skin.WidthOf(action) : 90);
         if (Skin.WidthOf(text) > room) { label.AutowrapMode = TextServer.AutowrapMode.WordSmart; label.CustomMinimumSize = new(room, 0); }
         row.AddChild(label);
         if (act != null)
