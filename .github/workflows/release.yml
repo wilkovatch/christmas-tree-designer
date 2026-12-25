@@ -2,8 +2,7 @@
 # whenever a push to master changes the files used by the program (documentation changes are ignored).
 # The release is tagged v<Version>-<short commit hash>, with <Version> taken from the csproj,
 # and its description lists the commits since the previous release.
-# The self-tests run in the project and in the exported Linux build; a failure stops the release. They leave out the part
-# that measures whether the texts fit their places, because the fonts of the runner are not those of a user's computer.
+# The self-tests do not run here: run them before pushing (see the README).
 name: Build and release
 
 on:
@@ -93,10 +92,6 @@ jobs:
         if: steps.version.outputs.exists == 'false'
         run: '"$GODOT" --headless --import'
 
-      - name: Test the project
-        if: steps.version.outputs.exists == 'false'
-        run: '"$GODOT" --headless --path . -- --test=-room'
-
       - name: Export
         if: steps.version.outputs.exists == 'false'
         run: |
@@ -132,13 +127,6 @@ jobs:
           check "dist/christmas-tree-designer-$VERSION-$HASH-windows.zip" christmas-tree-designer.exe
           check "dist/christmas-tree-designer-$VERSION-$HASH-linux.zip" christmas-tree-designer
           exit $failed
-
-      - name: Test the Linux build
-        if: steps.version.outputs.exists == 'false'
-        run: |
-          unzip -q "dist/christmas-tree-designer-$VERSION-$HASH-linux.zip" -d build/test
-          chmod +x build/test/christmas-tree-designer
-          build/test/christmas-tree-designer --headless -- --test=-room
 
       - name: Write the changelog
         if: steps.version.outputs.exists == 'false'

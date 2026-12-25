@@ -93,8 +93,8 @@ Saved designs are the same in every language; only the name of a design stays as
 The project needs [Godot 4.7.1 .NET](https://godotengine.org/download) and the .NET 9 SDK. Open `project.godot` in the Godot editor
 to run it, or export it with the *Windows Desktop* and *Linux* presets.
 
-Every push to `master` that changes the program tests and builds both versions and publishes them as a GitHub release, see
-[release.yml](.github/workflows/release.yml). The version number is the one in [ChristmasTree.csproj](ChristmasTree.csproj).
+Every push to `master` that changes the program builds both versions and publishes them as a GitHub release, see
+[release.yml](.github/workflows/release.yml). It does not run the self-tests, so run them before pushing. The version number is the one in [ChristmasTree.csproj](ChristmasTree.csproj).
 
 ## Running and testing
 
