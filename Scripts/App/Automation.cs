@@ -83,6 +83,7 @@ public static class Automation
                 hud.Toasts.Show(F("Saved in Pictures, {0}: {1}", "Christmas trees", main.Session.Design.Name + " 2026-12-24 18.00.00.png"), "photo", T("Show", "file"), () => { });
                 break;
             case "quality": hud.ShowQuality(); break;
+            case "slow": hud.SaySlow(); break;
             case "language": hud.ShowLanguages(); break;
             case "model": hud.ShowExport(); break;
             case "photo":

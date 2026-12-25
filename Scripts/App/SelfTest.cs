@@ -44,6 +44,7 @@ public sealed partial class SelfTest
             Test("numbers typed", TypedNumbers);
             await TestAsync("inspector", EveryOption);
             await TestAsync("mouse and keys", MouseAndKeys);
+            await TestAsync("slow computers", SlowComputers);
             await TestAsync("layers", LayerLists);
             await TestAsync("hanging by hand", HangingByHand);
             await TestAsync("reported bugs", ReportedBugs);
@@ -95,6 +96,55 @@ public sealed partial class SelfTest
     }
 
     private async Task Frames(int count = 2) { for (int i = 0; i < count; i++) await _main.ToSignal(_main.GetTree(), SceneTree.SignalName.ProcessFrame); }
+
+    // --- speed ---
+
+    private async Task SlowComputers()
+    {
+        Check(!Says(60, 40) && !Says(21, 40), "a computer that is fast enough counts as slow");
+        Check(Says(19, 40) && Says(2, 40), "a slow computer is not noticed");
+        var watch = new SpeedWatch();
+        bool said = false;
+        for (int i = 0; i < 1500; i++) said |= watch.Frame(i % 400 == 399 ? 3 : 1 / 60.0);
+        Check(!said, "single long frames count as a slow computer");
+        watch = new();
+        for (int i = 0; i < 1900; i++) watch.Frame(1 / 60.0);
+        Check(watch.IsOver && !Enumerable.Range(0, 100).Any(_ => watch.Frame(0.1)), "the speed is watched after the start too");
+
+        // the real thing: only so many frames are drawn
+        int most = Engine.MaxFps; var level = Quality.Level;
+        Engine.MaxFps = 10;
+        try
+        {
+            Quality.Set(Quality.Levels.Low); _main.WatchSpeed(); await Seconds(7);
+            Check(Hint() == null, "the hint comes although the quality is already the lowest");
+            Quality.Set(Quality.Levels.High); _main.WatchSpeed(); await Seconds(7);
+            Check(Hint() != null, "a slow picture does not bring up the hint");
+            _main.Speak(Texts.Find("de")); await Frames(3);
+            Check(Hint() != null, "the hint does not come again in another language");
+            _main.Speak(Texts.Find("en")); await Frames(3);
+            if (Hint() is { } hint)
+            {
+                Click(hint.GetGlobalRect().GetCenter()); await Frames(3);
+                Check(Hint() == null && Shown(Hud.Overlay).OfType<Button>().Any(b => b.Text == "Medium"), "a click on the hint does not show the qualities");
+                Hud.Overlay.CloseAll();
+            }
+            Hud.SaySlow(); await Seconds(12);
+            Check(Hint() == null, "the hint does not go away by itself");
+        }
+        finally { Engine.MaxFps = most; Quality.Set(level); }
+        await Frames();
+
+        Control Hint() => Shown(Hud).OfType<Label>().FirstOrDefault(l => l.Text.Replace('\n', ' ') == Texts.T("Looks choppy? Choose a lower picture quality here."));
+
+        static bool Says(int frames, int seconds)
+        {
+            var watch = new SpeedWatch();
+            return Enumerable.Range(0, frames * seconds).Any(_ => watch.Frame(1.0 / frames));
+        }
+
+        async Task Seconds(double seconds) { var clock = Stopwatch.StartNew(); while (clock.Elapsed.TotalSeconds < seconds) await Frames(1); }
+    }
 
     // --- data ---
 

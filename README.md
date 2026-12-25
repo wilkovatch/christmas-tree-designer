@@ -48,8 +48,8 @@ saved, or copied as text (`Ctrl+C`) and pasted by someone else (`Ctrl+V`).
 | `F11`, `F1` | Full screen, help |
 
 Designs are kept in `user://designs/` (on Windows under `%APPDATA%\Godot\app_userdata\Christmas Tree Designer\`), as JSON
-with a small picture; the design you were working on is there again at the next start. Pictures go to `Christmas trees` in the user's Pictures folder, 3D models to the folder of the same name in Documents. If it runs slowly, lower the quality
-in the toolbar.
+with a small picture; the design you were working on is there again at the next start. Pictures go to `Christmas trees` in the user's Pictures folder, 3D models to the folder of the same name in Documents. If the picture is choppy, lower the quality
+in the toolbar; a hint under that button says so when the program starts with less than 20 frames per second.
 
 ## Code
 
@@ -57,7 +57,7 @@ in the toolbar.
 Scripts/
   Core/       TreeDesign (the design: plain data, saved as JSON), Options (attributes describing each option), TreeShape
               (branches, twigs, surface, places to hang things), Stage (rebuilds the parts whose section changed),
-              MeshKit, OrbitCamera, Quality, Rng, Main, SessionWindow
+              MeshKit, OrbitCamera, Quality, SpeedWatch, Rng, Main, SessionWindow
   Tree/ Ornaments/ Lights/ Scenery/   the parts of the stage, each made from the design and the TreeShape
   App/        Session (undo, redo), DesignFiles, Presets, RandomDesign, Photographer, PhotoOptions, PhotoView, Texts (languages), command line, SelfTest
   Model/      the 3D model: ModelBuilder turns the stage into plain triangles and pictures (it repeats what the shaders do, in C#),

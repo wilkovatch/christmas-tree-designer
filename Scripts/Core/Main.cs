@@ -13,7 +13,7 @@ namespace ChristmasTree;
 /// --window=normal|offscreen (see SessionWindow), --folder=path to keep the user's files elsewhere, --language=code (without it an
 /// automated run speaks English).</para>
 /// <para>--screenshot=file.png saves a picture and quits: --camera=yaw,pitch,zoom,target, --time=seconds before it; without --ui
-/// it is clean. With --ui: --tab=Ornaments, --layer=n, --panel=closed, --hang, --dialog=presets|open|save|help|palette|color|quality|language|toast|photo|model.</para>
+/// it is clean. With --ui: --tab=Ornaments, --layer=n, --panel=closed, --hang, --dialog=presets|open|save|help|palette|color|quality|slow|language|toast|photo|model.</para>
 /// <para>--photo=file.png takes a picture, --with=Look=Sepia,Transparent=true sets options of it (see PhotoOptions; also for --dialog=photo). --model=file.glb exports the tree, --with=Detail=Light,Base=false sets options of it (see ModelOptions). --previews[=name] renders the presets' pictures into Previews. --test runs the self-tests (exit code 0 or 1), --test=stage only the parts with "stage" in their names, and with
 /// --language=de those about languages test only German.
 /// --texts=file.txt lists all the texts to translate.</para>
@@ -30,6 +30,8 @@ public partial class Main : Node3D
     private bool _keepsFiles, _restoring;
     private Settings _settings;
     private double _unsaved = -1;
+    private SpeedWatch _speed;
+    private ulong _lastFrame;
 
     public override async void _Ready()
     {
@@ -97,6 +99,7 @@ public partial class Main : Node3D
         {
             window.MinSize = new(1000, 620);
             Hud.Welcome();
+            WatchSpeed();
         }
     }
 
@@ -134,8 +137,25 @@ public partial class Main : Node3D
         Hud.GoTo(place);
     }
 
+    /// <summary>From now on for a short time, a slow picture brings up the hint where to change its quality.</summary>
+    public void WatchSpeed() { _speed = new(); _lastFrame = Time.GetTicksUsec(); }
+
+    private void MeasureSpeed()
+    {
+        if (_speed == null) return;
+        // the engine's own delta is never longer than a few physics steps
+        ulong now = Time.GetTicksUsec(); double seconds = (now - _lastFrame) / 1e6;
+        _lastFrame = now;
+        // behind other windows it can be slow because of them
+        if (!Hud.IsIdle || _keepsFiles && !GetWindow().HasFocus()) { _speed.Pause(); return; }
+        bool isSlow = _speed.Frame(seconds);
+        if (isSlow && Quality.Level != Quality.Levels.Low) Hud.SaySlow();
+        if (isSlow || _speed.IsOver) _speed = null;
+    }
+
     public override void _Process(double delta)
     {
+        MeasureSpeed();
         // the design survives a crash too, not only a normal end
         if (_unsaved < 0 || (_unsaved -= delta) >= 0) return;
         KeepLast();

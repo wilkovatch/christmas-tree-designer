@@ -308,6 +308,7 @@ public sealed partial class SelfTest
         Hud.Panel.Open(DesignPanel.Section.Ornaments); await Frames(); check("hanging many");
         Session.Design.Placed.Clear();
         Hud.Hang.Turn(false);
+        Hud.SaySlow(); await Frames(3); check("slow");
         var palette = Hud.Panel.InspectorOf(DesignPanel.Section.Ornaments).Rows.OfType<PaletteRow>().First();
         var color = Hud.Panel.InspectorOf(DesignPanel.Section.Ornaments).Rows.OfType<ColorRow>().First();
         await Frames();

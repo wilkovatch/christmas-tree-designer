@@ -30,6 +30,7 @@ public partial class Hud : Control
     private Toolbar _bar;
     private Glass _hint;
     private Label _hintText;
+    private Glass _slow;
     private readonly HangBrush _brush = new();
     private float _light = 0.36f, _turntable = 6;
     private bool _busy, _wasShown;
@@ -104,6 +105,12 @@ public partial class Hud : Control
         _hintText.Text = Skin.WidthOf(line) + 60 < Size.X - left ? $"  {line}  " : $"{hints[0]}{between}{hints[1]}\n{hints[2]}{between}{hints[3]}";
         var hint = _hint.GetCombinedMinimumSize();
         Put(_hint, new(left + (Size.X - left - hint.X) / 2, Size.Y - Edge - hint.Y), hint);
+        if (IsInstanceValid(_slow))
+        {
+            // under the button it is about
+            var slow = _slow.GetCombinedMinimumSize(); float middle = _bar.Quality.GetGlobalRect().GetCenter().X;
+            Put(_slow, new(Math.Min(middle - slow.X / 2, Size.X - Edge - slow.X), _bar.Right.Position.Y + right.Y + 8), slow);
+        }
         float bottom = _hint.Visible ? hint.Y + 2 * Edge : Edge + 8;
         Put(Toasts, new(left, Size.Y - bottom - 260), new(Size.X - left - Edge, 260));
         _camera.Covered = _shown.Visible ? (panel + Edge) / Math.Max(Size.X, 1) : 0;
@@ -442,6 +449,7 @@ public partial class Hud : Control
 
     public void ShowQuality()
     {
+        if (IsInstanceValid(_slow)) _slow.QueueFree();
         var list = new VBoxContainer { CustomMinimumSize = new(250, 0) }.Gap(1);
         foreach (var (level, about) in new[] { (Quality.Levels.Low, T("Low: fast on any computer")), (Quality.Levels.Medium, T("Medium")), (Quality.Levels.High, T("High: every needle and light")) })
         {
@@ -451,6 +459,30 @@ public partial class Hud : Control
             list.AddChild(item);
         }
         Overlay.ShowPopover(_bar.Quality, list, 6);
+    }
+
+    /// <summary>Whether the tree is only being looked at: nothing is open, changed or saved that takes time of its own.</summary>
+    public bool IsIdle => _shown.Visible && !Overlay.IsOpen && !Session.IsDragging && !_busy && !_exports;
+
+    /// <summary>Shows for a few seconds, next to the button for the picture quality, that a lower one is faster.</summary>
+    public void SaySlow()
+    {
+        if (IsInstanceValid(_slow)) return;
+        _slow = new Glass(10, 12, 0.9f) { MouseDefaultCursorShape = CursorShape.PointingHand, Modulate = new(1, 1, 1, 0) };
+        var text = Skin.Label(Skin.InLines(T("Looks choppy? Choose a lower picture quality here."), 240));
+        text.HorizontalAlignment = HorizontalAlignment.Center;
+        _slow.AddChild(text);
+        _slow.GuiInput += input => { if (input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) ShowQuality(); };
+        _bar.Quality.AddThemeColorOverride("icon_normal_color", Skin.Gold);
+        _slow.TreeExiting += () => _bar.Quality.RemoveThemeColorOverride("icon_normal_color");
+        _slow.MinimumSizeChanged += Arrange;
+        _shown.AddChild(_slow);
+        Arrange();
+        var tween = _slow.CreateTween();
+        tween.TweenProperty(_slow, "modulate:a", 1f, 0.3);
+        tween.TweenInterval(10);
+        tween.TweenProperty(_slow, "modulate:a", 0f, 0.4);
+        tween.TweenCallback(Callable.From(_slow.QueueFree));
     }
 
     public void ShowLanguages()
@@ -476,13 +508,13 @@ public partial class Hud : Control
     }
 
     /// <summary>What the user is doing in the interface, to go on in one that was made again.</summary>
-    public sealed record Situation(DesignPanel.Section Section, bool IsOpen, int Scrolled, int[] Selected, bool Hangs, HangBrush Brush, float Light, float Turntable, PhotoOptions Photo, ModelOptions Model, bool Welcomes);
+    public sealed record Situation(DesignPanel.Section Section, bool IsOpen, int Scrolled, int[] Selected, bool Hangs, HangBrush Brush, float Light, float Turntable, PhotoOptions Photo, ModelOptions Model, bool Welcomes, bool IsSlow);
 
     private static readonly DesignPanel.Section[] Layered = [DesignPanel.Section.Ornaments, DesignPanel.Section.Lights, DesignPanel.Section.Garlands];
 
     public Settings Settings => _settings;
 
-    public Situation Place => new(Panel.Current, Panel.IsOpen, Panel.Scrolled, Layered.Select(s => Panel.LayersOf(s).Selected).ToArray(), Hang.On, _brush, _light, _turntable, _photo, _model, IsInstanceValid(_welcome) && !_welcome.IsQueuedForDeletion());
+    public Situation Place => new(Panel.Current, Panel.IsOpen, Panel.Scrolled, Layered.Select(s => Panel.LayersOf(s).Selected).ToArray(), Hang.On, _brush, _light, _turntable, _photo, _model, IsInstanceValid(_welcome) && !_welcome.IsQueuedForDeletion(), IsInstanceValid(_slow) && !_slow.IsQueuedForDeletion());
 
     public async void GoTo(Situation place)
     {
@@ -497,6 +529,7 @@ public partial class Hud : Control
         if (!IsInstanceValid(this)) return;
         Panel.ScrollTo(place.Scrolled);
         if (place.Welcomes) SayWelcome();
+        if (place.IsSlow) SaySlow();
     }
 
     /// <summary>The first time, says what the mouse does.</summary>
