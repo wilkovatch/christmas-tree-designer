@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Godot;
+using static ChristmasTree.Texts;
 
 namespace ChristmasTree;
 
@@ -19,7 +20,7 @@ public static class Dialogs
         titles.AddChild(Skin.Label(title, 24, Skin.GoldBright, Skin.Serif));
         if (subtitle != null) titles.AddChild(Skin.Label(subtitle, 13, Skin.Muted));
         top.AddChild(titles);
-        var button = Skin.IconButton("close", "Close (Esc)");
+        var button = Skin.IconButton("close", Tip(T("Close"), "Esc"));
         button.SizeFlagsVertical = Control.SizeFlags.ShrinkBegin;
         button.Pressed += close;
         top.AddChild(button);
@@ -42,14 +43,22 @@ public static class Dialogs
         return scroll;
     }
 
-    public static Control Help()
+    /// <summary>All that the mouse and the keys do, in one row of columns or in two when the room is narrow.</summary>
+    public static Control Help(float room)
     {
-        var columns = new HBoxContainer().Gap(24);
-        columns.AddChild(Column("Mouse", ("Drag", "Turn around the tree"), ("Wheel", "Closer or farther"), ("Right drag", "Look higher or lower"), ("Double-click a name", "Reset that option"), ("Click a number", "Type a value")));
-        columns.AddChild(Column("Hanging by hand", ("Click", "Hang an ornament"), ("Drag an ornament", "Move it"), ("Right-click", "Take it off"), ("Esc", "Done")));
-        columns.AddChild(Column("Design", ("R", "Surprise me"), ("Ctrl Z", "Undo"), ("Ctrl Y", "Redo"), ("Ctrl S", "Save"), ("Ctrl O", "Open"), ("Ctrl C", "Copy the design as text"), ("Ctrl V", "Paste a design")));
-        columns.AddChild(Column("View", ("Tab", "Open or close the panel"), ("H", "Only the tree"), ("L", "Lights out"), ("Space", "Turn by itself"), ("Home", "Back to the front"), ("P", "Save a picture"), ("F11", "Full screen"), ("F1", "This help")));
-        return columns;
+        Control[] columns =
+        [
+            Column(T("Mouse"), (T("Drag"), T("Turn around the tree")), (T("Wheel"), T("Closer or farther")), (T("Right drag"), T("Look higher or lower")), (T("Double-click a name"), T("Reset that option")), (T("Click a number"), T("Type a value"))),
+            Column(T("Hanging by hand"), (T("Click"), T("Hang an ornament")), (T("Drag an ornament"), T("Move it")), (T("Right-click"), T("Take it off")), (Keys("Esc"), T("Done"))),
+            Column(T("Design"), ("R", T("Surprise me")), (Keys("Ctrl+Z"), T("Undo")), (Keys("Ctrl+Y"), T("Redo")), (Keys("Ctrl+S"), T("Save")), (Keys("Ctrl+O"), T("Open")), (Keys("Ctrl+C"), T("Copy the design as text")), (Keys("Ctrl+V"), T("Paste a design"))),
+            Column(T("View"), (Keys("Tab"), T("Open or close the panel")), ("H", T("Only the tree")), ("L", T("Lights out")), (Keys("Space"), T("Turn around the tree automatically")), (Keys("Home"), T("Back to the front")), ("P", T("Save a picture")), ("F11", T("Full screen")), ("F1", T("This help"))),
+        ];
+        var grid = new GridContainer { Columns = 4 };
+        // before it is in the window it does not have the fonts to measure with
+        grid.Ready += () => grid.Columns = columns.Sum(c => c.GetCombinedMinimumSize().X) + 3 * 24 > room ? 2 : 4;
+        grid.AddThemeConstantOverride("h_separation", 24); grid.AddThemeConstantOverride("v_separation", 20);
+        foreach (var column in columns) { column.SizeFlagsVertical = Control.SizeFlags.ShrinkBegin; grid.AddChild(column); }
+        return grid;
 
         static Control Column(string title, params (string Keys, string What)[] lines)
         {
@@ -60,8 +69,7 @@ public static class Dialogs
             foreach (var (keys, what) in lines)
             {
                 var caps = new HBoxContainer().Gap(4);
-                // "Ctrl Z" is two keys, "Right drag" is one thing to do
-                foreach (var key in keys.StartsWith("Ctrl ") ? keys.Split(' ') : [keys])
+                foreach (var key in keys.Split('+'))
                 {
                     var cap = new PanelContainer();
                     cap.AddThemeStyleboxOverride("panel", Skin.Box(new(1, 0.95f, 0.85f, 0.09f), 6, 8, 2, new(1, 0.95f, 0.85f, 0.16f)));

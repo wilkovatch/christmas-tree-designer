@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using static ChristmasTree.Texts;
 
 namespace ChristmasTree;
 
@@ -10,7 +11,9 @@ public partial class DesignPanel : Glass
 {
     public enum Section { Tree, Ornaments, Lights, Garlands, Topper, Base, Scene }
 
-    public const float OpenWidth = 416, ClosedWidth = 82;
+    public const float ClosedWidth = 82;
+    /// <summary>What the rail and the options take, with the names as wide as the language needs.</summary>
+    public static float OpenWidth => 308 + Inspector.LabelWidth;
 
     public Section Current { get; private set; }
     public bool IsOpen { get; private set; } = true;
@@ -31,12 +34,15 @@ public partial class DesignPanel : Glass
     private readonly Dictionary<Section, Func<TreeDesign, object>> _partOf = new();
     private readonly Button _hangButton, _removeAll, _toggle;
     private readonly Inspector _brush;
+    /// <summary>The options of the ornaments hung by hand.</summary>
+    public Inspector Brush => _brush;
     private readonly Control _hangOptions;
     private readonly Label _hangCount;
 
     public DesignPanel(Session session, HangTool hang) : base(8, 18)
     {
         _session = session; _hang = hang;
+        Inspector.Measure(typeof(TreeOptions), typeof(OrnamentLayer), typeof(LightString), typeof(Garland), typeof(TopperOptions), typeof(BaseOptions), typeof(SceneOptions));
         var columns = new HBoxContainer().Gap(8);
         AddChild(columns);
 
@@ -45,7 +51,8 @@ public partial class DesignPanel : Glass
         columns.AddChild(rail);
         foreach (var section in Enum.GetValues<Section>())
         {
-            var tab = Skin.Button(section.ToString(), section.ToString().ToLowerInvariant(), Skin.Rail);
+            var tab = Skin.Button(T(section), section.ToString().ToLowerInvariant(), Skin.Rail);
+            tab.AddThemeFontSizeOverride("font_size", Skin.SizeToFit([tab.Text], ClosedWidth - 16, 11, 9));
             tab.ToggleMode = true; tab.CustomMinimumSize = new(0, 60);
             tab.IconAlignment = HorizontalAlignment.Center; tab.VerticalIconAlignment = VerticalAlignment.Top;
             tab.Pressed += () => { Open(section); if (!IsOpen) Toggle(); };
@@ -62,7 +69,7 @@ public partial class DesignPanel : Glass
         var body = new VBoxContainer().Gap(4).Fill();
         columns.AddChild(_body = body);
         var top = new HBoxContainer { CustomMinimumSize = new(0, 44) }.Gap(4);
-        _name = new LineEdit { MaxLength = 60, TooltipText = "The name of this design: click to change it", ContextMenuEnabled = false }.Fill();
+        _name = new LineEdit { MaxLength = 60, TooltipText = T("The name of this design: click to change it"), ContextMenuEnabled = false }.Fill();
         _name.AddThemeFontOverride("font", Skin.Serif); _name.AddThemeFontSizeOverride("font_size", 20);
         _name.AddThemeColorOverride("font_color", Skin.GoldBright);
         _name.AddThemeStyleboxOverride("normal", Skin.Box(Colors.Transparent, 8, 6, 3));
@@ -71,7 +78,7 @@ public partial class DesignPanel : Glass
         _name.FocusExited += Rename;
         _name.GuiInput += input => { if (input is InputEventKey { Pressed: true, Keycode: Key.Escape }) { _name.Text = _session.Design.Name; _name.ReleaseFocus(); _name.AcceptEvent(); } };
         top.AddChild(_name);
-        top.AddChild(_unsaved = Skin.Label("not saved  ", 12, Skin.Dim));
+        top.AddChild(_unsaved = Skin.Label(T("not saved") + "  ", 12, Skin.Dim));
         body.AddChild(top);
         body.AddChild(new ColorRect { Color = Skin.Line, CustomMinimumSize = new(0, 1) });
         _scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.Reserve };
@@ -88,7 +95,7 @@ public partial class DesignPanel : Glass
 
         // hanging by hand, above the sets of ornaments
         var hanging = new VBoxContainer().Gap(8);
-        _hangButton = Skin.Button("Hang by hand", "hang", null, "Put single ornaments where you want them");
+        _hangButton = Skin.Button(T("Hang by hand"), "hang", null, T("Put single ornaments where you want them"));
         _hangButton.ToggleMode = true; _hangButton.Alignment = HorizontalAlignment.Left; _hangButton.CustomMinimumSize = new(0, 38);
         _hangButton.Toggled += on => _hang.Turn(on);
         hanging.AddChild(_hangButton);
@@ -98,19 +105,19 @@ public partial class DesignPanel : Glass
         _hangOptions.AddChild(_brush);
         var row = new HBoxContainer { CustomMinimumSize = new(0, 34) };
         row.AddChild(_hangCount = Skin.Label("", 13, Skin.Muted).Fill());
-        row.AddChild(_removeAll = Skin.Button("Remove all", "trash", Skin.Ghost));
+        row.AddChild(_removeAll = Skin.Button(T("Remove all"), "trash", Skin.Ghost));
         _removeAll.Pressed += _hang.RemoveAll;
         _hangOptions.AddChild(row);
         hanging.AddChild(_hangOptions);
         _hang.Switched += Refresh;
 
         string[] ornamentColors = ["c3141f", "d9a93f", "f3e8cf", "1f6b4a", "3d6fa8", "8d1258"], lightColors = ["ffbf69", "ff4a2e", "9cc4ff", "ffffff"], garlandColors = ["d9a441", "c3141f", "dfe4ea"];
-        AddLayers(Section.Ornaments, typeof(OrnamentLayer), d => d.Ornaments, n => new OrnamentLayer { Colors = [new(ornamentColors[n % ornamentColors.Length])], Seed = n + 1 }, "Add ornaments", "The tree is bare. Add a set of ornaments, or hang them one by one.", hanging);
-        AddLayers(Section.Lights, typeof(LightString), d => d.Lights, n => new LightString { Colors = [new(lightColors[n % lightColors.Length])], Seed = n + 1 }, "Add lights", "No lights yet.");
-        AddLayers(Section.Garlands, typeof(Garland), d => d.Garlands, n => new Garland { Colors = [new(garlandColors[n % garlandColors.Length])], Phase = n * 75 % 360 }, "Add a garland", "No garlands yet.");
+        AddLayers(Section.Ornaments, typeof(OrnamentLayer), d => d.Ornaments, n => new OrnamentLayer { Colors = [new(ornamentColors[n % ornamentColors.Length])], Seed = n + 1 }, T("Add ornaments"), T("The tree is bare. Add a set of ornaments, or hang them one by one."), hanging);
+        AddLayers(Section.Lights, typeof(LightString), d => d.Lights, n => new LightString { Colors = [new(lightColors[n % lightColors.Length])], Seed = n + 1 }, T("Add lights"), T("No lights yet."));
+        AddLayers(Section.Garlands, typeof(Garland), d => d.Garlands, n => new Garland { Colors = [new(garlandColors[n % garlandColors.Length])], Phase = n * 75 % 360 }, T("Add a garland"), T("No garlands yet."));
 
         // another design brings its own name, even while the old one is being edited
-        session.Changed += replaced => { if (replaced) _name.Text = _session.Design.Name; Refresh(); };
+        session.Listen(this, replaced => { if (replaced) _name.Text = _session.Design.Name; Refresh(); });
         Open(Section.Tree);
     }
 
@@ -120,7 +127,7 @@ public partial class DesignPanel : Glass
         var inspector = new Inspector(type) { ColorsInUse = () => DesignRules.ColorsOf(_session.Design) };
         inspector.Edited += (name, done) => { _session.Edited($"{section}.{name}"); if (done) _session.EndStep(); };
         page.AddChild(inspector);
-        var button = Skin.Button("Reset this section", "reset", Skin.Ghost);
+        var button = Skin.Button(T("Reset this section"), "reset", Skin.Ghost);
         button.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
         button.Modulate = new(1, 1, 1, 0.75f);
         button.Pressed += () => { reset(_session.Design); _session.Edited(); };
@@ -156,6 +163,7 @@ public partial class DesignPanel : Glass
     public Inspector InspectorOf(Section section) => _inspectors.TryGetValue(section, out var inspector) ? inspector : _layers[section].Inspector;
 
     public void ScrollTo(int y) => _scroll.ScrollVertical = y;
+    public int Scrolled => _scroll.ScrollVertical;
 
     public void Toggle()
     {
@@ -176,7 +184,7 @@ public partial class DesignPanel : Glass
     // only the section that shows is brought up to date; the others are when they open
     private void Refresh()
     {
-        _toggle.Icon = Icons.Get(IsOpen ? "collapse" : "expand"); _toggle.TooltipText = IsOpen ? "Close the panel (Tab)" : "Open the panel (Tab)";
+        _toggle.Icon = Icons.Get(IsOpen ? "collapse" : "expand"); _toggle.TooltipText = Tip(IsOpen ? T("Close the panel") : T("Open the panel"), "Tab");
         if (!_name.HasFocus()) _name.Text = _session.Design.Name;
         _unsaved.Visible = _session.IsDirty;
         if (!IsOpen) return;
@@ -188,11 +196,12 @@ public partial class DesignPanel : Glass
         }
         if (Current != Section.Ornaments) return;
         layers.Visible = !_hang.On; _hangOptions.Visible = _hang.On;
+        _brush.Refresh();
         _hangButton.SetPressedNoSignal(_hang.On);
         int count = _session.Design.Placed.Count;
-        _hangButton.Text = _hang.On ? "Done hanging" : count > 0 ? $"Hang by hand ({count})" : "Hang by hand";
+        _hangButton.Text = _hang.On ? T("Done hanging") : count > 0 ? $"{T("Hang by hand")} ({count})" : T("Hang by hand");
         _hangButton.Icon = Icons.Get(_hang.On ? "check" : "hang");
-        _hangCount.Text = count == 0 ? "None hung by hand yet" : $"{count} hung by hand";
+        _hangCount.Text = count == 0 ? T("None hung by hand yet") : F("Hung by hand: {0}", count);
         _removeAll.Disabled = count == 0;
     }
 }

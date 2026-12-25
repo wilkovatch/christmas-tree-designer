@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using static ChristmasTree.Texts;
 
 namespace ChristmasTree;
 
@@ -35,10 +36,10 @@ public partial class LayerSection : VBoxContainer
         var bar = new HBoxContainer { CustomMinimumSize = new(0, 34) }.Gap(1);
         bar.AddChild(_title = Skin.Label("", 15, Skin.GoldBright, Skin.Bold).Fill());
         _title.ClipText = true; _title.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        bar.AddChild(_up = Tool("up", "Move up", () => Move(-1)));
-        bar.AddChild(_down = Tool("down", "Move down", () => Move(1)));
-        bar.AddChild(_copy = Tool("duplicate", "Duplicate", Duplicate));
-        bar.AddChild(Tool("trash", "Delete", () => Remove(Selected)));
+        bar.AddChild(_up = Tool("up", T("Move up"), () => Move(-1)));
+        bar.AddChild(_down = Tool("down", T("Move down"), () => Move(1)));
+        bar.AddChild(_copy = Tool("duplicate", T("Duplicate"), Duplicate));
+        bar.AddChild(Tool("trash", T("Delete"), () => Remove(Selected)));
         options.AddChild(bar);
         Inspector = new Inspector(type, "Enabled") { ColorsInUse = () => DesignRules.ColorsOf(session.Design) };
         Inspector.Edited += (name, done) => { session.Edited($"{type.Name}.{name}"); if (done) session.EndStep(); };
@@ -94,7 +95,7 @@ public partial class LayerSection : VBoxContainer
         bool full = list.Count >= TreeDesign.MaxLayers;
         _empty.Visible = list.Count == 0; _cards.Visible = _options.Visible = list.Count > 0;
         _add.Disabled = _copy.Disabled = full;
-        _add.TooltipText = full ? $"There can be {TreeDesign.MaxLayers} sets" : "";
+        _add.TooltipText = full ? F("There can be {0} sets", TreeDesign.MaxLayers) : "";
         if (list.Count == 0) return;
         _title.Text = DesignRules.TitleOf(list[Selected]);
         _up.Disabled = Selected == 0; _down.Disabled = Selected == list.Count - 1;
@@ -150,7 +151,7 @@ public partial class LayerCard : Button
         while (tint.Luminance < 0.22f) tint = tint.Lightened(0.15f);
         _icon.Modulate = tint;
         _title.Text = DesignRules.TitleOf(layer); _detail.Text = DesignRules.DetailOf(layer);
-        _eye.Icon = Icons.Get(on ? "eye" : "eye-off"); _eye.TooltipText = on ? "Hide" : "Show";
+        _eye.Icon = Icons.Get(on ? "eye" : "eye-off"); _eye.TooltipText = on ? T("Hide") : T("Show", "layer");
         foreach (var part in new CanvasItem[] { _title, _detail, _chips, _icon }) part.SelfModulate = new(1, 1, 1, on ? 1 : 0.4f);
         _chips.QueueRedraw();
     }

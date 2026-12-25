@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Godot;
+using static ChristmasTree.Texts;
 
 namespace ChristmasTree;
 
@@ -79,7 +81,7 @@ public partial class NumberField : LineEdit
     {
         _option = option; _whole = whole;
         Alignment = HorizontalAlignment.Right;
-        CustomMinimumSize = new(62, 26); SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        CustomMinimumSize = new(66, 26); SizeFlagsVertical = SizeFlags.ShrinkCenter;
         AddThemeFontSizeOverride("font_size", 13);
         ContextMenuEnabled = false; SelectAllOnFocus = true;
         FocusEntered += () => { Text = Number(_option, _value, _whole); SelectAll(); };
@@ -107,18 +109,23 @@ public partial class NumberField : LineEdit
     {
         double scale = option.Unit == "%" ? 100 : 1, step = option.Step * scale;
         int digits = whole || option.IsSeed || step >= 1 ? 0 : step >= 0.1 ? 1 : 2;
-        return Math.Round(value * scale, digits, MidpointRounding.AwayFromZero).ToString("0.##", CultureInfo.InvariantCulture);
+        return Math.Round(value * scale, digits, MidpointRounding.AwayFromZero).ToString("0.##", Culture);
     }
 
     public static string Format(OptionAttribute option, double value, bool whole)
     {
-        string gap = option.Unit is "°" or "%" or "×" or "" ? "" : " ";
+        // "40%" in English, "40 %" in French
+        bool apart = option.Unit == "%" ? Culture != CultureInfo.InvariantCulture && Culture.NumberFormat.PercentPositivePattern == 0 : option.Unit is not ("°" or "×" or "");
+        string gap = apart ? "\u00a0" : "";
         return Number(option, value, whole) + gap + option.Unit;
     }
 
+    /// <summary>Letters, digits and signs as wide as a Japanese or Chinese character, which their input methods type, as usual ones.</summary>
+    public static string Narrow(string text) => string.Concat(text.Select(c => c switch { '。' or '、' or '｡' or '､' => '.', 'ー' or '−' => '-', >= '！' and <= '～' => (char)(c - '！' + '!'), _ => c }));
+
     public static bool TryParse(OptionAttribute option, string text, bool whole, out double value)
     {
-        text = text.Trim().Replace(',', '.').ToLowerInvariant();
+        text = Narrow(text).Trim().Replace(',', '.').ToLowerInvariant();
         double scale = option.Unit == "%" ? 0.01 : 1;
         if (option.Unit == "m" && text.EndsWith("cm")) scale = 0.01;
         int end = 0;
@@ -183,7 +190,7 @@ public partial class Caption : Label
 
     public Caption(string text, string tip)
     {
-        Text = text; TooltipText = (tip == "" ? "" : tip + "\n") + "Double-click to reset";
+        Text = text; TooltipText = (tip == "" ? "" : tip + "\n") + T("Double-click to reset");
         CustomMinimumSize = new(Inspector.LabelWidth, 26); VerticalAlignment = VerticalAlignment.Center;
         MouseFilter = MouseFilterEnum.Pass;
         AddThemeColorOverride("font_color", new Color(Skin.Text, 0.88f));
@@ -195,7 +202,8 @@ public partial class Caption : Label
         else if (what == NotificationMouseExit) { _hover = false; QueueRedraw(); }
     }
 
-    private Rect2 Arrow => new(Size.X - 16, Size.Y / 2 - 7, 14, 14);
+    public const int ArrowWidth = 16;
+    private Rect2 Arrow => new(Size.X - ArrowWidth, Size.Y / 2 - 7, 14, 14);
 
     public override void _GuiInput(InputEvent input)
     {
@@ -211,6 +219,7 @@ public partial class Caption : Label
 public partial class Dropdown : Button
 {
     public event Action<int> Picked;
+    public IReadOnlyList<string> Names => _names;
     private readonly string[] _names;
     private int _index = -1;
 
@@ -249,18 +258,32 @@ public partial class Choices : GridContainer
     public event Action<int> Picked;
     private readonly List<Button> _buttons = new();
 
+    private const int TileGap = 6, SmallestText = 10, ReadableText = 11;
+
+    /// <summary>Tiles with pictures in a width, in fewer columns than wanted when the names are long.</summary>
+    public static Choices Tiles(string[] names, string[] icons, float width, int columns)
+    {
+        if (columns > 3 && names.Any(name => Skin.WidthOf(name, ReadableText) > TileWidth(width, columns))) columns = 3;
+        var tiles = new Choices(names, icons, columns);
+        // each as large as it can be: one long name does not make the others small
+        for (int i = 0; i < names.Length; i++) tiles._buttons[i].AddThemeFontSizeOverride("font_size", Skin.SizeToFit([names[i]], TileWidth(width, columns), 12, SmallestText));
+        return tiles;
+    }
+
+    private static float TileWidth(float width, int columns) => (width - (columns - 1) * TileGap) / columns - 6;
+
     /// <summary>Tiles when icons are given.</summary>
     public Choices(string[] names, string[] icons, int columns)
     {
         Columns = columns;
-        AddThemeConstantOverride("h_separation", icons == null ? 2 : 6); AddThemeConstantOverride("v_separation", 6);
+        AddThemeConstantOverride("h_separation", icons == null ? 2 : TileGap); AddThemeConstantOverride("v_separation", TileGap);
         for (int i = 0; i < names.Length; i++)
         {
             int index = i;
             var button = Skin.Button(names[i], icons?[i], icons == null ? Skin.Segment : Skin.Tile).Fill();
             button.ToggleMode = true; button.ClipText = true;
             button.CustomMinimumSize = new(0, icons == null ? 26 : 58);
-            if (icons != null) { button.IconAlignment = HorizontalAlignment.Center; button.VerticalIconAlignment = VerticalAlignment.Top; button.TooltipText = names[i]; if (names[i].Length > 12) button.AddThemeFontSizeOverride("font_size", 11); }
+            if (icons != null) { button.IconAlignment = HorizontalAlignment.Center; button.VerticalIconAlignment = VerticalAlignment.Top; button.TooltipText = names[i]; }
             button.Pressed += () => Picked?.Invoke(index);
             _buttons.Add(button);
             AddChild(button);

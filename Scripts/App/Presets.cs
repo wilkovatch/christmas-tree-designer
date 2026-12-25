@@ -2,15 +2,27 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using static ChristmasTree.Texts;
 
 namespace ChristmasTree;
 
-/// <summary>A complete design to start from.</summary>
+/// <summary>A complete design to start from. Name and About are in English; the user sees Title and Description.</summary>
 public sealed record Preset(string Name, string About, Func<TreeDesign> Make)
 {
     /// <summary>The name in lower case with dashes, e.g. "winter-forest": the name of its picture in Previews.</summary>
     public string Id => Presets.IdOf(Name);
-    public TreeDesign Design() { var design = Make(); design.Name = Name; return design; }
+    public string Title => T(Name, "preset");
+    public string Description => T(About, "preset");
+    public TreeDesign Design() { var design = Make(); design.Name = Title; return design; }
+
+    /// <summary>Whether a design is this one, unchanged. Its name may be in another language than the current one.</summary>
+    public bool Is(TreeDesign design)
+    {
+        if (!InEvery(Name, "preset").Contains(design.Name)) return false;
+        var own = Design();
+        own.Name = design.Name;
+        return own.ToJson() == design.ToJson();
+    }
 }
 
 public static class Presets

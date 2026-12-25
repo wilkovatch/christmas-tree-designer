@@ -6,6 +6,8 @@ namespace ChristmasTree;
 
 public sealed record Palette(string Name, params string[] Hex)
 {
+    /// <summary>The name in the current language.</summary>
+    public string Title => Texts.T(Name, "palette");
     public List<Color> Colors => Hex.Select(h => new Color(h)).ToList();
 }
 

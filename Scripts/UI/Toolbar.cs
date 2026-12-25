@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using static ChristmasTree.Texts;
 
 namespace ChristmasTree;
 
@@ -9,6 +10,7 @@ public sealed class Toolbar
     public Glass Left { get; } = new(6, 14);
     public Glass Right { get; } = new(6, 14);
     public Button Quality { get; }
+    public Button Languages { get; }
 
     private readonly Button _undo, _redo, _moon, _turn;
     private readonly ValueSlider _light;
@@ -19,35 +21,36 @@ public sealed class Toolbar
         _session = session;
         var left = new HBoxContainer().Gap(4);
         Left.AddChild(left);
-        var presets = Skin.Button("Presets", "presets", null, "Finished designs to start from");
+        var presets = Skin.Button(T("Presets"), "presets", null, T("Finished designs to start from"));
         presets.CustomMinimumSize = new(0, 34); presets.Pressed += hud.ShowPresets;
-        var surprise = Skin.Button("Surprise me", "surprise", Skin.Primary, "A random design (R)");
+        var surprise = Skin.Button(T("Surprise me"), "surprise", Skin.Primary, Tip(T("A random design"), "R"));
         surprise.CustomMinimumSize = new(0, 34); surprise.Pressed += hud.Surprise;
         left.AddChild(presets); left.AddChild(surprise);
         left.AddChild(Gap());
-        left.AddChild(_undo = Tool("undo", "Undo (Ctrl+Z)", session.Undo));
-        left.AddChild(_redo = Tool("redo", "Redo (Ctrl+Y)", session.Redo));
+        left.AddChild(_undo = Tool("undo", Tip(T("Undo"), "Ctrl+Z"), session.Undo));
+        left.AddChild(_redo = Tool("redo", Tip(T("Redo"), "Ctrl+Y"), session.Redo));
 
         var right = new HBoxContainer().Gap(2);
         Right.AddChild(right);
-        right.AddChild(Tool("open", "Open a saved design (Ctrl+O)", hud.ShowOpen));
-        right.AddChild(Tool("save", "Save this design (Ctrl+S)", hud.Save));
-        right.AddChild(Tool("copy", "Copy the design as text (Ctrl+C)", hud.Copy));
-        right.AddChild(Tool("paste", "Paste a design (Ctrl+V)", hud.Paste));
+        right.AddChild(Tool("open", Tip(T("Open a saved design"), "Ctrl+O"), hud.ShowOpen));
+        right.AddChild(Tool("save", Tip(T("Save this design"), "Ctrl+S"), hud.Save));
+        right.AddChild(Tool("copy", Tip(T("Copy the design as text"), "Ctrl+C"), hud.Copy));
+        right.AddChild(Tool("paste", Tip(T("Paste a design"), "Ctrl+V"), hud.Paste));
         right.AddChild(Gap());
-        right.AddChild(_moon = Tool("moon", "Lights out: only the tree shines (L)", hud.LightsOut));
-        right.AddChild(_light = new ValueSlider { CustomMinimumSize = new(84, 30), TooltipText = "Room light" });
+        right.AddChild(_moon = Tool("moon", Tip(T("Lights out: only the tree shines"), "L"), hud.LightsOut));
+        right.AddChild(_light = new ValueSlider { CustomMinimumSize = new(84, 30), TooltipText = T("Room light") });
         _light.Moved += (value, done) => { session.Design.Scene.Light = (float)value; session.Edited("Scene.Light"); if (done) session.EndStep(); };
-        right.AddChild(_turn = Tool("turntable", "Turn around the tree (Space)", hud.Turntable));
+        right.AddChild(_turn = Tool("turntable", Tip(T("Turn around the tree automatically"), "Space"), hud.Turntable));
         right.AddChild(Gap());
-        right.AddChild(Quality = Tool("quality", "Picture quality", hud.ShowQuality));
-        right.AddChild(Tool("help", "Mouse and keys (F1)", hud.ShowHelp));
+        right.AddChild(Quality = Tool("quality", T("Picture quality"), hud.ShowQuality));
+        right.AddChild(Languages = Tool("language", T("Language"), hud.ShowLanguages));
+        right.AddChild(Tool("help", Tip(T("Mouse and keys"), "F1"), hud.ShowHelp));
         right.AddChild(Gap());
-        var photo = Skin.Button("Photo", "photo", null, "Save a picture (P)");
+        var photo = Skin.Button(T("Photo"), "photo", null, Tip(T("Save a picture"), "P"));
         photo.CustomMinimumSize = new(0, 34); photo.Pressed += hud.TakePhoto;
         right.AddChild(photo);
 
-        session.Changed += _ => Refresh();
+        session.Listen(Left, _ => Refresh());
         Refresh();
     }
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using static ChristmasTree.Texts;
 
 namespace ChristmasTree;
 
@@ -39,6 +40,10 @@ public static class RandomDesign
 
     private static readonly string[] Second = ["evening", "wish", "morning", "surprise", "carol", "glow", "dream", "tale"];
 
+    /// <summary>All the names a design can get, in English. They are translated whole: the parts do not fit together in every language.</summary>
+    public static IEnumerable<string> Names => Moods.SelectMany(mood => Second.Select(second => NameOf(mood, second)));
+    private static string NameOf(Mood mood, string second) => $"{mood.Name} {second}";
+
     public static TreeDesign Make(int seed)
     {
         var rng = new Rng(seed, 77);
@@ -46,7 +51,7 @@ public static class RandomDesign
         var colors = Palettes.Get(rng.Pick(mood.Palettes));
         var metal = new Color(mood.Metal);
         var tree = rng.Pick(mood.Trees);
-        var design = new TreeDesign { Name = $"{mood.Name} {rng.Pick(Second)}" };
+        var design = new TreeDesign { Name = T(NameOf(mood, rng.Pick(Second)), "surprise") };
 
         float height = Step(rng.Range(1.7f, 2.7f), 0.05f), size = Mathf.Pow(height / 2.2f, 0.6f);
         design.Tree = new TreeOptions

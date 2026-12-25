@@ -17,10 +17,14 @@ public sealed partial class SelfTest
 {
     private readonly Main _main;
     private readonly ErrorCounter _errors = new();
-    private int _checks, _failures;
+    private int _checks, _failures, _shown;
     private string _part;
 
-    public SelfTest(Main main) { _main = main; }
+    private readonly string _only;
+    private readonly Language[] _languages;
+
+    /// <summary>With a filter, only the parts with it in their names run; with a language, those about languages test only that one.</summary>
+    public SelfTest(Main main, string only, Language language) { _main = main; _only = only; _languages = language == null ? Texts.Languages : [language]; }
 
     private Session Session => _main.Session;
     private Hud Hud => _main.Hud;
@@ -43,6 +47,10 @@ public sealed partial class SelfTest
             await TestAsync("layers", LayerLists);
             await TestAsync("hanging by hand", HangingByHand);
             await TestAsync("reported bugs", ReportedBugs);
+            Test("translations", Translations);
+            await TestAsync("nothing left in English", NothingForgotten);
+            await TestAsync("changing the language", SwitchLanguage);
+            await TestAsync("room for every language", RoomForTexts);
             await TestAsync("stage builds", StageBuilds);
         }
         finally
@@ -50,6 +58,7 @@ public sealed partial class SelfTest
             OS.RemoveLogger(_errors);
             if (Directory.Exists(folder)) Directory.Delete(folder, true);
         }
+        if (_checks == 0) Check(false, $"no part has \"{_only}\" in its name");
         GD.Print(_failures == 0 ? $"All {_checks} checks passed" : $"{_failures} of {_checks} checks FAILED");
         return _failures == 0;
     }
@@ -60,7 +69,8 @@ public sealed partial class SelfTest
 
     private async Task TestAsync(string part, Func<Task> body)
     {
-        _part = part;
+        if (!part.Contains(_only)) return;
+        _part = part; _shown = 0;
         int before = _failures, checks = _checks;
         _errors.Clear();
         var clock = Stopwatch.StartNew();
@@ -74,7 +84,8 @@ public sealed partial class SelfTest
     {
         _checks++;
         if (ok) return;
-        if (++_failures <= 60) GD.Print($"  {_part}: {what}");
+        _failures++;
+        if (++_shown <= 60) GD.Print($"  {_part}: {what}");
     }
 
     private async Task Frames(int count = 2) { for (int i = 0; i < count; i++) await _main.ToSignal(_main.GetTree(), SceneTree.SignalName.ProcessFrame); }
@@ -160,7 +171,7 @@ public sealed partial class SelfTest
         foreach (var text in refused)
         {
             Check(!DesignFiles.TryParse(text, out _, out string problem) && !string.IsNullOrEmpty(problem), $"accepted {text}");
-            Check(!Hud.Accept(text, "", "Nothing pasted") && Session.Json == before, $"a bad paste changed the design: {text}");
+            Check(!Hud.Accept(text, pasted: true) && Session.Json == before, $"a bad paste changed the design: {text}");
         }
     }
 
@@ -288,8 +299,9 @@ public sealed partial class SelfTest
     {
         OptionAttribute metres = new("m", 0.6, 4, 0.05) { Unit = "m" }, share = new("%", 0, 1, 0.05) { Unit = "%" }, count = new("n", 0, 300, 1);
         Expect(metres, "2,35 m", false, 2.35); Expect(metres, "180cm", false, 1.8); Expect(metres, "99", false, 4); Expect(share, "35 %", false, 0.35); Expect(share, "-5", false, 0); Expect(count, "12.6", true, 13);
+        Expect(metres, "３．１", false, 3.1); Expect(metres, "3．5", false, 3.5); Expect(metres, "3。5", false, 3.5); Expect(metres, "３，５　ｍ", false, 3.5); Expect(metres, "３１０ｃｍ", false, 3.1); Expect(share, "４０％", false, 0.4);
         foreach (var bad in new[] { "", "abc", "%", "--", "1.2.3" }) Check(!NumberField.TryParse(metres, bad, false, out _), $"\"{bad}\" is taken for a number");
-        Check(NumberField.Format(metres, 2.2f, false) == "2.2 m" && NumberField.Format(share, 0.35f, false) == "35%" && NumberField.Format(count, 40, true) == "40", "numbers are not written nicely");
+        Check(NumberField.Format(metres, 2.2f, false) == "2.2\u00a0m" && NumberField.Format(share, 0.35f, false) == "35%" && NumberField.Format(count, 40, true) == "40", "numbers are not written nicely");
 
         void Expect(OptionAttribute option, string text, bool whole, double value) =>
             Check(NumberField.TryParse(option, text, whole, out double read) && Math.Abs(read - value) < 1e-6, $"\"{text}\" is read as {read}");
@@ -445,7 +457,7 @@ public sealed partial class SelfTest
         Press(Key.Enter);
         await Frames(1);
         Check(Math.Abs(Session.Design.Tree.Height - 3.1f) < 1e-4f && !height.Field.HasFocus(), $"typing 3,1 gives {Session.Design.Tree.Height}");
-        Check(height.Field.Text == "3.1 m", $"the field shows {height.Field.Text}");
+        Check(height.Field.Text == "3.1\u00a0m", $"the field shows {height.Field.Text}");
 
         // a double click on the name resets
         var caption = height.Caption.GetGlobalRect().Position + new Vector2(10, 10);
@@ -584,7 +596,7 @@ public sealed partial class SelfTest
         var session = new Session(TreeDesign.FromJson(design.ToJson()));
         session.Restore(file);
         Check(session.IsDirty && session.File == file, "a restored design forgets its file or counts as saved");
-        session.Saved(file); session.Forget(file);
+        session.Saved(file); session.Forget(file); DesignFiles.Delete(file);
         Check(session.IsDirty, "a design whose file was deleted counts as saved");
         session = new Session(Presets.All[0].Design()); session.Restore(null);
         Check(!session.IsDirty, "an unchanged preset counts as unsaved after a restart");
@@ -655,6 +667,13 @@ public sealed partial class SelfTest
         foreach (var style in Enum.GetValues<TreeStyle>())
         {
             designs.Add(Extreme(style, 0.6f, 0.3f, 1)); designs.Add(Extreme(style, 4, 3, 0));
+        }
+        // many hung by hand, on a bare and on a usual tree
+        foreach (var crowd in new[] { Presets.BareTree.Design(), Presets.All[0].Design() })
+        {
+            crowd.Name += " by hand";
+            for (int i = 0; i < 288; i++) crowd.Placed.Add(new() { Height = i / 300f, Angle = i });
+            designs.Add(crowd);
         }
         foreach (var design in designs)
         {

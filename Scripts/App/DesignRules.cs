@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Godot;
+using static ChristmasTree.Texts;
 
 namespace ChristmasTree;
 
@@ -14,6 +15,9 @@ public static class DesignRules
         foreach (var property in type.GetProperties())
             if (property.GetCustomAttribute<OptionAttribute>() is { } option) yield return (property, option);
     }
+
+    /// <summary>The context of the texts of a type's options. The brush has those of the ornaments it hangs.</summary>
+    public static string ContextOf(Type type) => type == typeof(HangBrush) ? nameof(OrnamentLayer) : type.Name;
 
     /// <summary>Whether an option matters now. One that depends on a hidden option is hidden too.</summary>
     public static bool IsShown(object target, PropertyInfo property)
@@ -66,31 +70,43 @@ public static class DesignRules
         yield return design.Tree.Color; yield return design.Tree.TipColor; yield return design.Base.SkirtColor;
     }
 
-    /// <summary>What a layer is, in a few words, e.g. "40 glossy balls".</summary>
+    /// <summary>What a layer is, e.g. "Balls × 40". Names and numbers side by side, not a sentence: those need another grammar in every language.</summary>
     public static string TitleOf(object layer) => layer switch
     {
-        OrnamentLayer o => Counted(o.Count, $"{(o.Type == OrnamentType.CandyCane ? "" : PatternWord(o.Pattern))}{FinishWord(o.Finish)}{Skin.Words(o.Type.ToString()).ToLowerInvariant()}"),
-        LightString l => Counted(l.Count, l.Bulb is BulbType.Mini or BulbType.Globe or BulbType.Cone ? $"{l.Bulb.ToString().ToLowerInvariant()} light" : l.Bulb == BulbType.Candle ? "candle" : $"{l.Bulb.ToString().ToLowerInvariant()} light"),
-        Garland g => g.Type switch { GarlandType.Beads => "Bead garland", GarlandType.Popcorn => "Popcorn string", GarlandType.PaperChain => "Paper chain", GarlandType.Stars => "Star garland", GarlandType.Ribbon => "Ribbon", _ => "Tinsel garland" },
+        OrnamentLayer o => $"{NameOf(o.Type)} × {o.Count}",
+        LightString l => $"{NameOf(l.Bulb)} × {l.Count}",
+        Garland g => g.Type switch
+        {
+            GarlandType.Beads => T("Bead garland"), GarlandType.Popcorn => T("Popcorn string"), GarlandType.PaperChain => T("Paper chain"), GarlandType.Stars => T("Star garland"),
+            GarlandType.Ribbon => T("Ribbon"), _ => T("Tinsel garland"),
+        },
         _ => "",
+    };
+
+    private static string NameOf(OrnamentType type) => type switch
+    {
+        OrnamentType.Ball => T("Balls"), OrnamentType.Teardrop => T("Teardrops"), OrnamentType.Icicle => T("Icicles"), OrnamentType.Star => T("Stars", "ornaments"), OrnamentType.Heart => T("Hearts"),
+        OrnamentType.Snowflake => T("Snowflakes"), OrnamentType.Bell => T("Bells"), OrnamentType.CandyCane => T("Candy canes"), OrnamentType.Pinecone => T("Pinecones"), OrnamentType.Bow => T("Bows"),
+        OrnamentType.Gift => T("Gifts", "ornaments"), _ => T("Gingerbread men"),
+    };
+
+    private static string NameOf(BulbType type) => type switch
+    {
+        BulbType.Mini => T("Mini lights"), BulbType.Globe => T("Globe lights"), BulbType.Cone => T("Cone lights"), BulbType.Candle => T("Candles"), BulbType.Star => T("Star lights"), _ => T("Snowflake lights"),
     };
 
     /// <summary>The next most telling facts of a layer.</summary>
     public static string DetailOf(object layer) => layer switch
     {
-        OrnamentLayer o => FormattableString.Invariant($"{o.Size:0.#} cm, {o.Placement.ToString().ToLowerInvariant()}"),
-        LightString l => $"{l.Effect.ToString().ToLowerInvariant()}, {l.Path.ToString().ToLowerInvariant()}",
-        Garland g => FormattableString.Invariant($"{g.Thickness:0.#} cm, {g.Path.ToString().ToLowerInvariant()}"),
+        OrnamentLayer o => Listed(Centimetres(o.Size), T(o.Finish), o.Type == OrnamentType.CandyCane || o.Pattern == Pattern.Plain ? null : T(o.Pattern)),
+        LightString l => Listed(T(l.Effect), T(l.Path)),
+        Garland g => Listed(Centimetres(g.Thickness), T(g.Path)),
         _ => "",
     };
 
     public static List<Color> ColorsOf(object layer) => (List<Color>)layer.GetType().GetProperty("Colors").GetValue(layer);
     public static Enum KindOf(object layer) => layer switch { OrnamentLayer o => o.Type, LightString l => l.Bulb, _ => ((Garland)layer).Type };
 
-    private static string Counted(int count, string thing) => $"{count} {thing}{(count == 1 || thing.EndsWith("gingerbread") ? "" : "s")}";
-    private static string FinishWord(Finish finish) => finish == Finish.Glitter ? "glittery " : finish.ToString().ToLowerInvariant() + " ";
-    private static string PatternWord(Pattern pattern) => pattern switch
-    {
-        Pattern.Stripes => "striped ", Pattern.Bands => "banded ", Pattern.Dots => "dotted ", Pattern.Swirl => "swirled ", Pattern.Diamonds => "diamond ", Pattern.Snow => "snowy ", _ => "",
-    };
+    private static string Listed(params string[] facts) => string.Join(" · ", facts.Where(fact => fact != null));
+    private static string Centimetres(float length) => length.ToString("0.#", Culture) + " cm";
 }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Godot;
+using static ChristmasTree.Texts;
 
 namespace ChristmasTree;
 
@@ -12,7 +13,18 @@ namespace ChristmasTree;
 /// </summary>
 public partial class Inspector : VBoxContainer
 {
-    public const int LabelWidth = 108, ControlWidth = 214;
+    /// <summary>The width that is left for the control beside the name.</summary>
+    public const int ControlWidth = 194;
+    private const int LeastLabelWidth = 108, MostLabelWidth = 160;
+
+    /// <summary>The width of the names of the options, as wide as the longest one of the language needs.</summary>
+    public static int LabelWidth { get; private set; } = LeastLabelWidth;
+
+    public static int RowWidth => LabelWidth + 6 + ControlWidth;
+
+    /// <summary>Measures the names in the current language. Call it before making the panel.</summary>
+    public static void Measure(params Type[] types) => LabelWidth = Math.Clamp(
+        (int)Math.Ceiling(types.SelectMany(type => DesignRules.OptionsOf(type).Select(o => Skin.WidthOf(T(o.Option.Label, DesignRules.ContextOf(type))))).Max()) + 2 + Caption.ArrowWidth, LeastLabelWidth, MostLabelWidth);
 
     /// <summary>After an option was changed: its name, and whether the user is done with it (false during a drag).</summary>
     public event Action<string, bool> Edited;
@@ -30,7 +42,7 @@ public partial class Inspector : VBoxContainer
         foreach (var (property, option) in DesignRules.OptionsOf(type))
         {
             if (except.Contains(property.Name)) continue;
-            if (option.Group != null) { var heading = Skin.Heading(option.Group); _groups.Add((heading, group = new())); AddChild(heading); }
+            if (option.Group != null) { var heading = Skin.Heading(T(option.Group, DesignRules.ContextOf(type))); _groups.Add((heading, group = new())); AddChild(heading); }
             var row = OptionRow.Make(this, property, option);
             _rows.Add(row); group?.Add(row);
             AddChild(row);
@@ -75,6 +87,8 @@ public abstract partial class OptionRow : VBoxContainer
     public Caption Caption { get; private set; }
     protected Inspector Inspector { get; private set; }
     protected OptionAttribute Option { get; private set; }
+    /// <summary>The name of the option in the current language.</summary>
+    protected string Title { get; private set; }
 
     public static OptionRow Make(Inspector inspector, PropertyInfo property, OptionAttribute option)
     {
@@ -83,7 +97,9 @@ public abstract partial class OptionRow : VBoxContainer
             type.IsEnum ? new ChoiceRow() : type == typeof(Color) ? new ColorRow() : type == typeof(List<Color>) ? new PaletteRow() :
             throw new NotSupportedException($"No control for {property.DeclaringType}.{property.Name}");
         row.Inspector = inspector; row.Property = property; row.Option = option;
-        row.Caption = new Caption(option.Label, option.Tip);
+        string context = DesignRules.ContextOf(property.DeclaringType);
+        row.Title = T(option.Label, context);
+        row.Caption = new Caption(row.Title, option.Tip == "" ? "" : T(option.Tip, context));
         row.Caption.Reset += () => row.Set(DesignRules.DefaultOf(inspector.Target, property), true);
         row.Build();
         return row;
@@ -112,7 +128,7 @@ public partial class NumberRow : OptionRow
     {
         Slider = new ValueSlider { Min = Option.Min, Max = Option.Max, Step = Option.Step }.Fill();
         Slider.Moved += (value, done) => Set(Convert(value), done);
-        Field = new NumberField(Option, Property.PropertyType == typeof(int)) { TooltipText = $"Type a value from {NumberField.Format(Option, Option.Min, false)} to {NumberField.Format(Option, Option.Max, false)}" };
+        Field = new NumberField(Option, Property.PropertyType == typeof(int)) { TooltipText = F("Type a value from {0} to {1}", NumberField.Format(Option, Option.Min, false), NumberField.Format(Option, Option.Max, false)) };
         Field.Entered += value => Set(Convert(value), true);
         Line(Caption, Slider, Field);
     }
@@ -128,9 +144,9 @@ public partial class SeedRow : OptionRow
 
     protected override void Build()
     {
-        Field = new NumberField(Option, true) { CustomMinimumSize = new(76, 28) };
+        Field = new NumberField(Option, true) { CustomMinimumSize = new(66, 28) };
         Field.Entered += value => Set((int)value, true);
-        Dice = Skin.Button("Another", "dice", null, "Try another variation");
+        Dice = Skin.Button(T("Another"), "dice", null, T("Try another variation"));
         Dice.Alignment = HorizontalAlignment.Left;
         Dice.Pressed += () => Set(System.Random.Shared.Next(1, 10000), true);
         Line(Caption, Dice.Fill(), Field);
@@ -162,17 +178,17 @@ public partial class ChoiceRow : OptionRow
     protected override void Build()
     {
         _values = Enum.GetValues(Property.PropertyType);
-        var names = _values.Cast<Enum>().Select(v => Skin.Words(v.ToString())).ToArray();
+        var names = _values.Cast<Enum>().Select(T).ToArray();
         if (Icons.Has(Icons.NameOf((Enum)_values.GetValue(0))))
         {
-            var tiles = new Choices(names, _values.Cast<Enum>().Select(Icons.NameOf).ToArray(), names.Length % 3 == 0 && names.Length < 12 ? 3 : 4).Fill();
+            var tiles = Choices.Tiles(names, _values.Cast<Enum>().Select(Icons.NameOf).ToArray(), Inspector.RowWidth, names.Length % 3 == 0 && names.Length < 12 ? 3 : 4).Fill();
             tiles.Picked += Pick;
             _show = i => tiles.Index = i;
             AddChild(tiles);
             // the pictures speak for themselves: the caption is not shown
             Caption.Hide(); AddChild(Caption);
         }
-        else if (names.Length <= 3 && names.All(n => Skin.Regular.GetStringSize(n, fontSize: 13).X < Inspector.ControlWidth / names.Length - 12))
+        else if (names.Length <= 3 && names.All(n => Skin.WidthOf(n, 13) < Inspector.ControlWidth / names.Length - 12))
         {
             var segments = new Choices(names, null, names.Length).Fill();
             segments.Picked += Pick;
@@ -215,7 +231,7 @@ public partial class ColorRow : OptionRow
 
     public void Open()
     {
-        var pane = new ColorPane(_color, Inspector.ColorsInUse(), Option.Label);
+        var pane = new ColorPane(_color, Inspector.ColorsInUse(), Title);
         pane.Changed += (color, done) => Set(color, done);
         Overlay.Of(this).ShowPopover(_swatch, pane, 14, true);
     }
@@ -230,7 +246,7 @@ public partial class PaletteRow : OptionRow
 
     protected override void Build()
     {
-        _palettes = Skin.Button("Palettes", "palette", Skin.Ghost, "Colors that go together");
+        _palettes = Skin.Button(T("Palettes"), "palette", Skin.Ghost, T("Colors that go together"));
         _palettes.Pressed += OpenPalettes;
         Line(Caption, new Control().Fill(), _palettes);
         Editor = new PaletteEditor { ColorsInUse = () => Inspector.ColorsInUse() };
@@ -241,10 +257,12 @@ public partial class PaletteRow : OptionRow
     public void OpenPalettes()
     {
         var overlay = Overlay.Of(this);
-        var list = new VBoxContainer { CustomMinimumSize = new(290, 0) }.Gap(1);
+        // the names on the left and the colours on the right
+        float width = Palettes.All.Max(palette => Skin.WidthOf(palette.Title) + palette.Hex.Length * 18) + 34;
+        var list = new VBoxContainer { CustomMinimumSize = new(Math.Max(width, 290), 0) }.Gap(1);
         foreach (var palette in Palettes.All)
         {
-            var item = Skin.Button(palette.Name, null, Skin.Item);
+            var item = Skin.Button(palette.Title, null, Skin.Item);
             item.Alignment = HorizontalAlignment.Left; item.CustomMinimumSize = new(0, 32);
             item.Draw += () =>
             {

@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using Godot;
+using static ChristmasTree.Texts;
 
 namespace ChristmasTree;
 
@@ -15,6 +16,8 @@ public partial class Hud : Control
     public DesignPanel Panel { get; private set; }
     public HangTool Hang { get; private set; }
     public Toasts Toasts { get; } = new();
+    /// <summary>The user wants another language. This interface has to be made again for that.</summary>
+    public event Action<Language> LanguagePicked;
 
     private readonly Stage _stage;
     private readonly OrbitCamera _camera;
@@ -24,6 +27,8 @@ public partial class Hud : Control
     private readonly Control _shown = new() { MouseFilter = MouseFilterEnum.Ignore };
     private Toolbar _bar;
     private Glass _hint;
+    private Label _hintText;
+    private readonly HangBrush _brush = new();
     private float _light = 0.36f, _turntable = 6;
     private bool _busy;
 
@@ -38,12 +43,13 @@ public partial class Hud : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _shown.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(_shown);
-        AddChild(Hang = new HangTool(Session, _stage, _camera));
+        AddChild(Hang = new HangTool(Session, _stage, _camera, _brush));
         _shown.AddChild(Panel = new DesignPanel(Session, Hang));
         _bar = new Toolbar(Session, this);
         _shown.AddChild(_bar.Left); _shown.AddChild(_bar.Right);
         _hint = new Glass(10, 12, 0.82f) { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
-        _hint.AddChild(Skin.Label("  Click to hang    ·    Drag an ornament to move it    ·    Right-click to take it off    ·    Esc when done  ", 14));
+        _hint.AddChild(_hintText = Skin.Label("", 14));
+        _hintText.HorizontalAlignment = HorizontalAlignment.Center;
         _shown.AddChild(_hint);
         AddChild(Toasts);
         AddChild(Overlay);
@@ -51,7 +57,7 @@ public partial class Hud : Control
         Hang.Switched += () => { _hint.Visible = Hang.On; Arrange(); };
         Hang.Said += text => Toasts.Show(text, "hang", isProblem: true);
         Panel.Toggled += () => { Arrange(); Keep(); };
-        Session.Changed += _ => Remember();
+        Session.Listen(this, _ => Remember());
         Remember();
         if (!_settings.PanelOpen) Panel.Toggle();
         GetWindow().FilesDropped += OnFilesDropped;
@@ -82,6 +88,10 @@ public partial class Hud : Control
         // under the other bar where the window is too narrow for both
         float rightX = Size.X - Edge - right.X;
         Put(_bar.Right, new(rightX, rightX < left + bar.X + 8 ? 2 * Edge + bar.Y : Edge), right);
+        string[] hints = [T("Click to hang"), T("Drag an ornament to move it"), T("Right-click to take it off"), F("{0} when done", Keys("Esc"))];
+        const string between = "    ·    ";
+        string line = string.Join(between, hints);
+        _hintText.Text = Skin.WidthOf(line) + 60 < Size.X - left ? $"  {line}  " : $"{hints[0]}{between}{hints[1]}\n{hints[2]}{between}{hints[3]}";
         var hint = _hint.GetCombinedMinimumSize();
         Put(_hint, new(left + (Size.X - left - hint.X) / 2, Size.Y - Edge - hint.Y), hint);
         float bottom = _hint.Visible ? hint.Y + 2 * Edge : Edge + 8;
@@ -171,30 +181,32 @@ public partial class Hud : Control
         Session.Edited();
     }
 
-    public void Copy() { DisplayServer.ClipboardSet(Session.Design.ToJson(true)); Toasts.Show("The design is on the clipboard as text", "copy"); }
-    public void Paste() => Accept(DisplayServer.ClipboardGet(), "Pasted", "Nothing pasted");
+    public void Copy() { DisplayServer.ClipboardSet(Session.Design.ToJson(true)); Toasts.Show(T("The design is on the clipboard as text"), "copy"); }
+    public void Paste() => Accept(DisplayServer.ClipboardGet(), pasted: true);
 
     /// <summary>Loads a design from text, or says why not and changes nothing.</summary>
-    public bool Accept(string text, string done, string failed)
+    public bool Accept(string text, bool pasted)
     {
         bool ok = DesignFiles.TryParse(text, out var design, out string problem);
-        if (ok) { Session.Load(design); Toasts.Show($"{done}: {design.Name}"); }
-        else Toasts.Show($"{failed}: {char.ToLowerInvariant(problem[0])}{problem[1..]}", "close", isProblem: true);
+        if (ok) { Session.Load(design); Toasts.Show(pasted ? F("Pasted: {0}", design.Name) : F("Opened: {0}", design.Name)); }
+        else Toasts.Show(pasted ? F("Nothing pasted. {0}", problem) : F("Not opened. {0}", problem), "close", isProblem: true);
         return ok;
     }
 
-    private void OnFilesDropped(string[] files)
+    private void OnFilesDropped(string[] files) => Open(files[0]);
+
+    public void Open(string file)
     {
-        try { Accept(File.ReadAllText(files[0]), "Opened", "Not opened"); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Toasts.Show("Not opened: " + e.Message, "close", isProblem: true); }
+        try { Accept(File.ReadAllText(file), pasted: false); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Toasts.Show(F("Not opened. {0}", DesignFiles.Reason(e)), "close", isProblem: true); }
     }
 
     // --- dialogs ---
 
     public void ShowPresets()
     {
-        var cards = Presets.All.Append(Presets.BareTree).Select(preset => Card(preset.Name, preset.About, Dialogs.PictureOf(preset), preset.Design(), () => Session.Load(preset.Design()))).ToList();
-        ShowCards("Presets", "Undo brings your own design back", cards, 8);
+        var cards = Presets.All.Append(Presets.BareTree).Select(preset => Card(preset.Title, preset.Description, Dialogs.PictureOf(preset), preset.Design(), () => Session.Load(preset.Design()))).ToList();
+        ShowCards(T("Presets"), T("Undo brings your own design back"), cards, 8);
 
         PictureCard Card(string name, string about, Texture2D picture, TreeDesign design, Action load)
         {
@@ -215,26 +227,27 @@ public partial class Hud : Control
         var files = DesignFiles.List();
         if (files.Count == 0)
         {
-            var empty = Skin.Label("Nothing saved yet. Save a design with Ctrl+S and it will be here.", 14, Skin.Muted);
+            var empty = Skin.Label(F("Nothing saved yet. Save a design with {0} and it will be here.", Keys("Ctrl+S")), 14, Skin.Muted);
             empty.CustomMinimumSize = new(460, 60);
-            Overlay.ShowDialog(Dialogs.Make("Open", empty, () => Overlay.CloseTop()));
+            Overlay.ShowDialog(Dialogs.Make(T("Open"), empty, () => Overlay.CloseTop()));
             return;
         }
-        ShowCards("Open", null, files.Select(SavedCard).ToList(), 7);
+        ShowCards(T("Open"), null, files.Select(SavedCard).ToList(), 7);
     }
 
     private Control SavedCard(string file)
     {
         bool ok = DesignFiles.TryLoad(file, out var design, out string problem);
         string name = Path.GetFileNameWithoutExtension(file);
-        var card = new PictureCard(name, ok ? File.GetLastWriteTime(file).ToString("d MMM yyyy, HH:mm", System.Globalization.CultureInfo.InvariantCulture) : problem, Dialogs.ReadPicture(DesignFiles.PictureOf(file)), design ?? new());
+        var card = new PictureCard(name, ok ? File.GetLastWriteTime(file).ToString(T("d MMM yyyy, HH:mm", "date"), Culture) : problem, Dialogs.ReadPicture(DesignFiles.PictureOf(file)), design ?? new());
+        if (!ok) card.TooltipText = problem;
         card.Pressed += () =>
         {
-            if (!ok) { Toasts.Show($"Not opened: {char.ToLowerInvariant(problem[0])}{problem[1..]}", "close", isProblem: true); return; }
+            if (!ok) { Toasts.Show(F("Not opened. {0}", problem), "close", isProblem: true); return; }
             Overlay.CloseTop();
             Session.Load(design, file);
         };
-        var trash = Skin.IconButton("trash", "Delete", 28);
+        var trash = Skin.IconButton("trash", T("Delete"), 28);
         trash.SetAnchorsPreset(LayoutPreset.TopRight);
         (trash.OffsetLeft, trash.OffsetTop, trash.OffsetRight, trash.OffsetBottom) = (-38, 10, -10, 38);
         trash.AddThemeStyleboxOverride("normal", Skin.Box(new(0, 0, 0, 0.5f), 8, 5, 4));
@@ -251,11 +264,12 @@ public partial class Hud : Control
         ask.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         ask.AddThemeStyleboxOverride("panel", Skin.Box(new(0.08f, 0.06f, 0.06f, 0.93f), 11, 12, 12));
         var rows = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }.Gap(8);
-        var question = Skin.Label("Delete it for good?");
+        var question = Skin.Label(T("Delete it for good?"));
+        question.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         question.HorizontalAlignment = HorizontalAlignment.Center;
         rows.AddChild(question);
-        var delete = Skin.Button("Delete"); delete.AddThemeColorOverride("font_color", Skin.Danger); delete.Pressed += yes;
-        var keep = Skin.Button("Keep"); keep.Pressed += () => { ask.QueueFree(); trash.Show(); };
+        var delete = Skin.Button(T("Delete")); delete.AddThemeColorOverride("font_color", Skin.Danger); delete.Pressed += yes;
+        var keep = Skin.Button(T("Keep")); keep.Pressed += () => { ask.QueueFree(); trash.Show(); };
         rows.AddChild(delete); rows.AddChild(keep);
         ask.AddChild(rows);
         card.AddChild(ask);
@@ -263,8 +277,8 @@ public partial class Hud : Control
 
     private void Delete(string file, string name)
     {
-        try { DesignFiles.Delete(file); Session.Forget(file); Toasts.Show($"Deleted {name}", "trash"); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Toasts.Show("Not deleted: " + e.Message, "close", isProblem: true); }
+        try { DesignFiles.Delete(file); Session.Forget(file); Toasts.Show(F("Deleted {0}", name), "trash"); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Toasts.Show(F("Not deleted. {0}", DesignFiles.Reason(e)), "close", isProblem: true); }
         Overlay.CloseTop();
         if (DesignFiles.List().Count > 0) ShowOpen();
     }
@@ -275,18 +289,18 @@ public partial class Hud : Control
     public void ShowSave()
     {
         var body = new VBoxContainer { CustomMinimumSize = new(420, 0) }.Gap(10);
-        var name = new LineEdit { Text = Session.Design.Name, MaxLength = 60, CustomMinimumSize = new(0, 38), PlaceholderText = "Name", ContextMenuEnabled = false };
+        var name = new LineEdit { Text = Session.Design.Name, MaxLength = 60, CustomMinimumSize = new(0, 38), PlaceholderText = T("Name"), ContextMenuEnabled = false };
         name.AddThemeFontSizeOverride("font_size", 16);
         body.AddChild(name);
         var row = new HBoxContainer { CustomMinimumSize = new(0, 36) };
         var note = Skin.Label("", 13, Skin.Muted).Fill();
-        var save = Skin.Button("Save", "save", Skin.Primary);
+        var save = Skin.Button(T("Save"), "save", Skin.Primary);
         row.AddChild(note); row.AddChild(save);
         body.AddChild(row);
         void Check()
         {
             save.Disabled = name.Text.Trim() == "";
-            note.Text = !save.Disabled && File.Exists(DesignFiles.PathOf(name.Text.Trim())) ? "Replaces the saved design of this name" : "";
+            note.Text = !save.Disabled && File.Exists(DesignFiles.PathOf(name.Text.Trim())) ? T("Replaces the saved design of this name") : "";
         }
         void Go()
         {
@@ -300,7 +314,7 @@ public partial class Hud : Control
         name.TextSubmitted += _ => Go();
         save.Pressed += Go;
         Check();
-        Overlay.ShowDialog(Dialogs.Make("Save", body, () => Overlay.CloseTop()));
+        Overlay.ShowDialog(Dialogs.Make(T("Save"), body, () => Overlay.CloseTop()));
         if (!SessionWindow.Active) { name.GrabFocus(); name.SelectAll(); }
     }
 
@@ -308,9 +322,9 @@ public partial class Hud : Control
     {
         string file;
         try { file = DesignFiles.Save(Session.Design); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Toasts.Show("Not saved: " + e.Message, "close", isProblem: true); return; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Toasts.Show(F("Not saved. {0}", DesignFiles.Reason(e)), "close", isProblem: true); return; }
         Session.Saved(file);
-        Toasts.Show($"Saved {Session.Design.Name}", "save");
+        Toasts.Show(F("Saved {0}", Session.Design.Name), "save");
         // the picture for the list, from the front
         var front = new OrbitCamera();
         using var image = await Photographer.Take(_stage, front, DesignFiles.ThumbnailSize, 2);
@@ -326,18 +340,19 @@ public partial class Hud : Control
         {
             using var image = await Photographer.Take(_stage, _camera, Photographer.PhotoSize(GetWindow().Size));
             string path = Photographer.Save(image, Session.Design.Name);
-            Toasts.Show($"Saved in Pictures, Christmas trees: {Path.GetFileName(path)}", "photo", "Show", () => OS.ShellShowInFileManager(path));
+            if (!IsInstanceValid(this)) return; // the language was changed meanwhile
+            Toasts.Show(F("Saved in Pictures, {0}: {1}", Path.GetFileName(Photographer.Folder), Path.GetFileName(path)), "photo", T("Show", "file"), () => OS.ShellShowInFileManager(path));
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Toasts.Show("No picture: " + e.Message, "close", isProblem: true); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { if (IsInstanceValid(this)) Toasts.Show(F("No picture. {0}", DesignFiles.Reason(e)), "close", isProblem: true); }
         finally { _busy = false; }
     }
 
-    public void ShowHelp() => Overlay.ShowDialog(Dialogs.Make("Mouse and keys", Dialogs.Help(), () => Overlay.CloseTop()));
+    public void ShowHelp() => Overlay.ShowDialog(Dialogs.Make(T("Mouse and keys"), Dialogs.Help(Size.X - 80), () => Overlay.CloseTop()));
 
     public void ShowQuality()
     {
         var list = new VBoxContainer { CustomMinimumSize = new(250, 0) }.Gap(1);
-        foreach (var (level, about) in new[] { (Quality.Levels.Low, "Low: fast on any computer"), (Quality.Levels.Medium, "Medium"), (Quality.Levels.High, "High: every needle and light") })
+        foreach (var (level, about) in new[] { (Quality.Levels.Low, T("Low: fast on any computer")), (Quality.Levels.Medium, T("Medium")), (Quality.Levels.High, T("High: every needle and light")) })
         {
             var item = Skin.Button(about, null, Skin.Item);
             item.Alignment = HorizontalAlignment.Left; item.CustomMinimumSize = new(0, 30); item.ToggleMode = true; item.SetPressedNoSignal(level == Quality.Level);
@@ -347,14 +362,63 @@ public partial class Hud : Control
         Overlay.ShowPopover(_bar.Quality, list, 6);
     }
 
+    public void ShowLanguages()
+    {
+        var list = new VBoxContainer { CustomMinimumSize = new(190, 0) }.Gap(1);
+        foreach (var language in Languages)
+        {
+            var item = Skin.Button(language.Name, null, Skin.Item);
+            item.AddThemeFontOverride("font", Skin.FontOf(language));
+            item.Alignment = HorizontalAlignment.Left; item.CustomMinimumSize = new(0, 30); item.ToggleMode = true; item.SetPressedNoSignal(language == Texts.Current);
+            item.Pressed += () => { Overlay.CloseTop(); Pick(language); };
+            list.AddChild(item);
+        }
+        Overlay.ShowPopover(_bar.Languages, list, 6);
+    }
+
+    // also when it is the current one: from then on the computer's language does not matter
+    private void Pick(Language language)
+    {
+        _settings.Language = language.Code;
+        Keep();
+        if (language != Texts.Current) LanguagePicked?.Invoke(language);
+    }
+
+    /// <summary>What the user is doing in the interface, to go on in one that was made again.</summary>
+    public sealed record Situation(DesignPanel.Section Section, bool IsOpen, int Scrolled, int[] Selected, bool Hangs, HangBrush Brush, float Light, float Turntable, bool Welcomes);
+
+    private static readonly DesignPanel.Section[] Layered = [DesignPanel.Section.Ornaments, DesignPanel.Section.Lights, DesignPanel.Section.Garlands];
+
+    public Settings Settings => _settings;
+
+    public Situation Place => new(Panel.Current, Panel.IsOpen, Panel.Scrolled, Layered.Select(s => Panel.LayersOf(s).Selected).ToArray(), Hang.On, _brush, _light, _turntable, IsInstanceValid(_welcome) && !_welcome.IsQueuedForDeletion());
+
+    public async void GoTo(Situation place)
+    {
+        (_light, _turntable) = (place.Light, place.Turntable);
+        foreach (var property in typeof(HangBrush).GetProperties()) property.SetValue(_brush, property.GetValue(place.Brush));
+        for (int i = 0; i < Layered.Length; i++) Panel.LayersOf(Layered[i]).Select(place.Selected[i]);
+        Panel.Open(place.Section);
+        if (Panel.IsOpen != place.IsOpen) Panel.Toggle();
+        if (place.Hangs) Hang.Turn(true);
+        // the options have their height only after they were laid out
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (!IsInstanceValid(this)) return;
+        Panel.ScrollTo(place.Scrolled);
+        if (place.Welcomes) SayWelcome();
+    }
+
     /// <summary>The first time, says what the mouse does.</summary>
     public void Welcome()
     {
         if (_settings.SeenHint) return;
-        Toasts.Show("Drag to turn the tree, wheel to come closer. F1 shows all the keys.", "help", "Got it", () => { });
+        SayWelcome();
         _settings.SeenHint = true;
         Keep();
     }
+
+    private Control _welcome;
+    private void SayWelcome() => _welcome = Toasts.Show(F("Drag to turn the tree, wheel to come closer. {0} shows all the keys.", "F1"), "help", T("Got it"), () => { });
 
     private void Keep()
     {

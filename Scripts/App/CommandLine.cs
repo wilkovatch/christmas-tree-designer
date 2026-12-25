@@ -10,7 +10,7 @@ namespace ChristmasTree;
 /// <summary>The user arguments (after "--"), as --name or --name=value. Those of <see cref="Main"/> are listed there.</summary>
 public sealed class CommandLine
 {
-    public const string Names = "design preset random folder quality size window screenshot camera time no-ui ui tab layer scroll panel hang dialog photo previews test";
+    public const string Names = "design preset random folder quality size window screenshot camera time no-ui ui tab layer scroll panel hang dialog photo previews language texts test";
 
     private readonly Dictionary<string, string> _values = new();
 
@@ -31,7 +31,7 @@ public sealed class CommandLine
     public double Number(string name, double fallback) => Has(name) ? double.Parse(Get(name), CultureInfo.InvariantCulture) : fallback;
 
     /// <summary>A run that does something and quits by itself: it leaves the user's files and screen alone.</summary>
-    public bool IsAutomated => Has("screenshot") || Has("photo") || Has("previews") || Has("test");
+    public bool IsAutomated => Has("screenshot") || Has("photo") || Has("previews") || Has("texts") || Has("test");
 
     /// <summary>The design asked for by --design, --preset or --random, or null.</summary>
     public TreeDesign Design()

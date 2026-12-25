@@ -17,6 +17,9 @@ stands in. Godot 4.7 (C#). Everything is procedural: there are no models, textur
 | Base | Stand, tree skirt, up to 40 gifts, a toy train |
 | Scene | Living room with a fireplace, winter forest or studio; room light, snowfall, glow, exposure, background blur, turntable |
 
+The interface speaks German, English, Spanish, French, Italian, Dutch, Polish, Brazilian Portuguese, Japanese and Simplified
+Chinese. It starts in the language of the computer (English if it is none of these); the globe in the toolbar changes it.
+
 **Presets** has 15 finished trees and a bare one to start from, **Surprise me** makes up a new one. Any design can be undone,
 saved, or copied as text (`Ctrl+C`) and pasted by someone else (`Ctrl+V`).
 
@@ -44,14 +47,30 @@ Scripts/
               (branches, twigs, surface, places to hang things), Stage (rebuilds the parts whose section changed),
               MeshKit, OrbitCamera, Quality, Rng, Main, SessionWindow
   Tree/ Ornaments/ Lights/ Scenery/   the parts of the stage, each made from the design and the TreeShape
-  App/        Session (undo, redo), DesignFiles, Presets, RandomDesign, Photographer, command line, SelfTest
+  App/        Session (undo, redo), DesignFiles, Presets, RandomDesign, Photographer, Texts (languages), command line, SelfTest
   UI/         the interface; Inspector builds the rows of options from the attributes
 Shaders/
+Languages/    the translations, one JSON file for each language
 Previews/     the pictures of the presets, rendered by the program itself
 ```
 
 A new option is a property with an `[Option]` attribute in `TreeDesign.cs`: the panel, saving, undo and range checks
 follow from it. A new preset is an entry in `Presets.cs`.
+
+## Languages
+
+The code holds the texts in English, as `T("Save")`, or `F("Saved {0}", name)` with values; labels and tooltips of options, names of
+enum values, presets and palettes are translated without that. `Languages/<code>.json` translates them by their English text:
+
+```
+"Save": "Speichern",
+"Star|TopperType": "Stern"        only where the word is used in this context; goes before "Star"
+```
+
+To correct a word, change it there. After adding a text to the code, add it to every file: until then it shows in English and the
+self-tests name it. They also find texts that never went through `T()`, and those that do not fit their place on the screen.
+`--texts=list.txt` writes a list of all texts with their contexts. A new language is a line in `Texts.Languages` and its file.
+Saved designs are the same in every language; only the name of a design stays as it was given. Messages on the command line are in English.
 
 ## Running and testing
 
@@ -62,6 +81,8 @@ dotnet build
 "<console exe>" --headless --path . --import          once, and after adding a shader or script
 "<console exe>" --path .                              the program
 "<console exe>" --headless --path . -- --test         self-tests, exit code 0 or 1
+                                                      (--test=room: only the parts with "room" in their names;
+                                                      --language=de: of those about languages, only German)
 ```
 
 Runs that open a window by themselves go through the launcher, which keeps them on the second monitor without taking the
@@ -73,5 +94,5 @@ python tools/run_in_background.py "<console exe>" --path . -- --previews       r
 ```
 
 Other arguments: `--design=file.json`, `--random=seed`, `--camera=yaw,pitch,zoom,target`, `--time=seconds`, `--ui`,
-`--tab=Lights`, `--dialog=presets`, `--quality=low`, `--size=1280x720`, `--window=offscreen`; all are listed in
+`--tab=Lights`, `--dialog=presets`, `--quality=low`, `--language=ja`, `--size=1280x720`, `--window=offscreen`; all are listed in
 `Scripts/Core/Main.cs`.

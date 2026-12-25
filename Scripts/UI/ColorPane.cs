@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using static ChristmasTree.Texts;
 
 namespace ChristmasTree;
 
@@ -34,7 +35,7 @@ public partial class ColorPane : VBoxContainer
         _bar.Moved += (at, done) => { _hue = Math.Min(at.X, 0.9999f); Report(done); };
 
         var row = new HBoxContainer();
-        var before = new ColorRect { Color = color, CustomMinimumSize = new(34, 26), TooltipText = "Before: click to go back", MouseDefaultCursorShape = CursorShape.PointingHand };
+        var before = new ColorRect { Color = color, CustomMinimumSize = new(34, 26), TooltipText = T("Before: click to go back"), MouseDefaultCursorShape = CursorShape.PointingHand };
         before.GuiInput += input => { if (input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) Pick(color); };
         row.Gap(0).AddChild(before);
         row.AddChild(_new = new ColorRect { Color = color, CustomMinimumSize = new(34, 26) });
@@ -44,14 +45,14 @@ public partial class ColorPane : VBoxContainer
         _hex.TextSubmitted += _ => _hex.ReleaseFocus();
         _hex.FocusExited += () =>
         {
-            string text = _hex.Text.Trim();
+            string text = NumberField.Narrow(_hex.Text).Trim();
             if (text != "" && Color.HtmlIsValid(text) && new Color(text).ToHtml(false) != Current.ToHtml(false)) Pick(new Color(new Color(text), 1)); else ShowColor();
         };
         AddChild(row);
 
         var used = inUse.Select(c => c.ToHtml(false)).Distinct().Take(2 * Columns).Select(c => new Color(c)).ToList();
-        if (used.Count > 1) AddChips("In this design", used);
-        AddChips("Classics", Basics);
+        if (used.Count > 1) AddChips(T("In this design"), used);
+        AddChips(T("Classics"), Basics);
         ShowColor();
     }
 

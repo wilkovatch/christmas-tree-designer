@@ -1,17 +1,22 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using static ChristmasTree.Texts;
 
 namespace ChristmasTree;
 
 /// <summary>
 /// The main scene: puts the stage, the camera and the interface together. User arguments (after "--"):
 /// <para>What to show: --design=file.json, --preset=name, --random=seed, --quality=low|medium|high, --size=WxH,
-/// --window=normal|offscreen (see SessionWindow), --folder=path to keep the user's files elsewhere.</para>
+/// --window=normal|offscreen (see SessionWindow), --folder=path to keep the user's files elsewhere, --language=code (without it an
+/// automated run speaks English).</para>
 /// <para>--screenshot=file.png saves a picture and quits: --camera=yaw,pitch,zoom,target, --time=seconds before it; without --ui
-/// it is clean. With --ui: --tab=Ornaments, --layer=n, --panel=closed, --hang, --dialog=presets|open|save|help|palette|color|quality|toast.</para>
-/// <para>--photo=file.png saves the picture that the key P takes. --previews[=name] renders the presets' pictures into Previews. --test runs the self-tests (exit code 0 or 1).</para>
+/// it is clean. With --ui: --tab=Ornaments, --layer=n, --panel=closed, --hang, --dialog=presets|open|save|help|palette|color|quality|language|toast.</para>
+/// <para>--photo=file.png saves the picture that the key P takes. --previews[=name] renders the presets' pictures into Previews. --test runs the self-tests (exit code 0 or 1), --test=stage only the parts with "stage" in their names, and with
+/// --language=de those about languages test only German.
+/// --texts=file.txt lists all the texts to translate.</para>
 /// </summary>
 public partial class Main : Node3D
 {
@@ -54,6 +59,12 @@ public partial class Main : Node3D
         var settings = _settings = _keepsFiles ? DesignFiles.LoadSettings() : new Settings { SeenHint = true };
         Quality.Set(Enum.TryParse<Quality.Levels>(line.Get("quality"), true, out var level) ? level : settings.Quality);
 
+        // before the design, whose name is in the language of the user
+        var language = LanguageOf(line, settings);
+        Texts.Use(line.Has("test") ? Texts.Find("en") : language);
+        window.Title = T("Christmas Tree Designer");
+        if (line.Has("texts")) { File.WriteAllText(line.Get("texts"), TextList.Describe()); GetTree().Quit(); return; }
+
         var design = line.Design();
         if (design == null && _keepsFiles) _restoring = (design = DesignFiles.LoadLast()) != null;
         design ??= line.Has("screenshot") ? new TreeDesign() : Presets.All[0].Design();
@@ -71,12 +82,12 @@ public partial class Main : Node3D
         {
             var layer = new CanvasLayer { Name = "Interface" };
             AddChild(layer);
-            layer.AddChild(Hud = new Hud(Session, Stage, Camera, settings, _keepsFiles));
+            layer.AddChild(Hud = MakeHud());
         }
         line.SetView(Camera);
         Camera.Snap();
 
-        if (line.Has("test")) GetTree().Quit(await new SelfTest(this).Run() ? 0 : 1);
+        if (line.Has("test")) GetTree().Quit(await new SelfTest(this, line.Get("test"), Texts.Find(line.Get("language"))).Run() ? 0 : 1);
         else if (line.Has("previews")) { await Automation.RenderPreviews(this, line); GetTree().Quit(); }
         else if (line.Has("photo")) { await Automation.TakePhoto(this, line); GetTree().Quit(); }
         else if (line.Has("screenshot")) { await Automation.TakeScreenshot(this, line); GetTree().Quit(); }
@@ -85,6 +96,39 @@ public partial class Main : Node3D
             window.MinSize = new(1000, 620);
             Hud.Welcome();
         }
+    }
+
+    private Language LanguageOf(CommandLine line, Settings settings)
+    {
+        if (line.Has("language")) return Texts.Find(line.Get("language")) ?? throw new ArgumentException($"No language \"{line.Get("language")}\". There are: {string.Join(", ", Texts.Languages.Select(l => l.Code))}");
+        return (_keepsFiles ? Texts.Find(settings.Language) ?? Texts.Find(OS.GetLocale()) : null) ?? Texts.Find("en");
+    }
+
+    private Hud MakeHud()
+    {
+        var hud = new Hud(Session, Stage, Camera, _settings, _keepsFiles);
+        hud.LanguagePicked += language => Callable.From(() => Speak(language)).CallDeferred();
+        return hud;
+    }
+
+    /// <summary>Changes the language: the interface is made again, and goes on where the old one was.</summary>
+    public void Speak(Language language)
+    {
+        Texts.Use(language);
+        RemakeHud();
+    }
+
+    /// <summary>Makes the interface again with the texts of now.</summary>
+    public void RemakeHud()
+    {
+        GetWindow().Title = T("Christmas Tree Designer");
+        var old = Hud; var layer = old.GetParent();
+        var place = old.Place;
+        old.Hang.Turn(false);
+        layer.RemoveChild(old);
+        old.QueueFree();
+        layer.AddChild(Hud = MakeHud());
+        Hud.GoTo(place);
     }
 
     public override void _Process(double delta)

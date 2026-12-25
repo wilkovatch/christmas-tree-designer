@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using static ChristmasTree.Texts;
 
 namespace ChristmasTree;
 
@@ -23,7 +24,7 @@ public sealed class HangBrush
 /// </summary>
 public partial class HangTool : Node
 {
-    public HangBrush Brush { get; } = new();
+    public HangBrush Brush { get; }
     /// <summary>After the mode was turned on or off.</summary>
     public event Action Switched;
     /// <summary>A message for the user.</summary>
@@ -38,10 +39,11 @@ public partial class HangTool : Node
     private bool _pressed, _right;
     private int _held = -1;
 
-    public HangTool(Session session, Stage stage, OrbitCamera camera)
+    public HangTool(Session session, Stage stage, OrbitCamera camera, HangBrush brush)
     {
+        Brush = brush;
         _session = session; _stage = stage; _camera = camera;
-        session.Changed += replaced => { if (replaced) Release(); };
+        session.Listen(this, replaced => { if (replaced) Release(); });
     }
 
     public void Turn(bool on)
@@ -131,7 +133,7 @@ public partial class HangTool : Node
     private void Hang(Vector2 at)
     {
         if (!Hit(at, out float height, out float angle)) return;
-        if (_session.Design.Placed.Count >= TreeDesign.MaxPlaced) { Said?.Invoke($"The tree is full: {TreeDesign.MaxPlaced} ornaments hang by hand"); return; }
+        if (_session.Design.Placed.Count >= TreeDesign.MaxPlaced) { Said?.Invoke(F("The tree is full: {0} ornaments hang by hand", TreeDesign.MaxPlaced)); return; }
         _session.Design.Placed.Add(Brush.At(height, angle));
         _session.Edited();
     }

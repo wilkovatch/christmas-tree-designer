@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Godot;
+using static ChristmasTree.Texts;
 
 namespace ChristmasTree;
 
@@ -188,7 +189,7 @@ public sealed class SceneOptions
 /// <summary>Everything the user designs. Plain data: saved as JSON, compared by section to rebuild only what changed.</summary>
 public sealed class TreeDesign
 {
-    public string Name { get; set; } = "My tree";
+    public string Name { get; set; } = T("My tree");
     public TreeOptions Tree { get; set; } = new();
     public List<OrnamentLayer> Ornaments { get; set; } = new();
     public List<PlacedOrnament> Placed { get; set; } = new();
@@ -230,7 +231,7 @@ public sealed class TreeDesign
     /// <summary>Replaces missing parts by defaults and clamps the numbers to their options' ranges (hand-edited files).</summary>
     public void Sanitize()
     {
-        Name = string.IsNullOrWhiteSpace(Name) ? "My tree" : Name.Trim();
+        Name = string.IsNullOrWhiteSpace(Name) ? T("My tree") : Name.Trim();
         if (Name.Length > 60) Name = string.Concat(Name.EnumerateRunes().Take(60));
         Tree ??= new(); Topper ??= new(); Base ??= new(); Scene ??= new();
         Ornaments = Trim(Ornaments, MaxLayers); Lights = Trim(Lights, MaxLayers); Garlands = Trim(Garlands, MaxLayers); Placed = Trim(Placed, MaxPlaced);

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using Godot;
+using static ChristmasTree.Texts;
 
 namespace ChristmasTree;
 
@@ -46,13 +47,25 @@ public static class DesignFiles
     public static bool TryLoad(string file, out TreeDesign design, out string problem)
     {
         try { return TryParse(File.ReadAllText(file), out design, out problem); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { design = null; problem = e.Message; return false; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { design = null; problem = Reason(e); return false; }
+    }
+
+    /// <summary>Why a file could not be used, in the user's language. The system's own message, often in another one, goes to the log.</summary>
+    public static string Reason(Exception e)
+    {
+        GD.Print(e.Message);
+        return e switch
+        {
+            UnauthorizedAccessException => T("There is no permission for this file."),
+            FileNotFoundException or DirectoryNotFoundException => T("The file is not there."),
+            _ => T("The file cannot be read or written."),
+        };
     }
 
     /// <summary>Reads a design from any text. Text that is not a design is told apart from one that is damaged.</summary>
     public static bool TryParse(string text, out TreeDesign design, out string problem)
     {
-        design = null; problem = "This is not a tree design";
+        design = null; problem = T("This is not a tree design.");
         if (string.IsNullOrWhiteSpace(text)) return false;
         try
         {
@@ -62,7 +75,7 @@ public static class DesignFiles
                 string[] parts = [nameof(TreeDesign.Tree), nameof(TreeDesign.Ornaments), nameof(TreeDesign.Lights), nameof(TreeDesign.Garlands), nameof(TreeDesign.Topper), nameof(TreeDesign.Base), nameof(TreeDesign.Scene)];
                 if (root.ValueKind != JsonValueKind.Object || !parts.Any(part => root.TryGetProperty(part, out _))) return false;
             }
-            problem = "This design has a part that cannot be read";
+            problem = T("This design has a part that cannot be read.");
             design = TreeDesign.FromJson(text);
             return true;
         }
@@ -114,6 +127,8 @@ public sealed class Settings
 {
     public Quality.Levels Quality { get; set; } = ChristmasTree.Quality.Levels.High;
     public bool PanelOpen { get; set; } = true;
+    /// <summary>The code of the language the user has picked, null to follow the computer's.</summary>
+    public string Language { get; set; }
     /// <summary>The hint about the mouse was shown once.</summary>
     public bool SeenHint { get; set; }
     /// <summary>The file the last design belongs to, null when it was never saved.</summary>

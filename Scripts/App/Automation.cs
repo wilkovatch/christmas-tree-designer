@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using static ChristmasTree.Texts;
 
 namespace ChristmasTree;
 
@@ -62,11 +63,12 @@ public static class Automation
             case "palette": Row<PaletteRow>(hud)?.OpenPalettes(); break;
             case "color": if (Row<PaletteRow>(hud) is { } palette) palette.Editor.Open(0); else Row<ColorRow>(hud)?.Open(); break;
             case "toast":
-                hud.Toasts.Show("Saved Classic", "save");
-                hud.Toasts.Show("Nothing pasted: this is not a tree design", "close", isProblem: true);
-                hud.Toasts.Show("Saved in Pictures, Christmas trees: Classic 2026-12-24 18.00.00.png", "photo", "Show", () => { });
+                hud.Toasts.Show(F("Saved {0}", main.Session.Design.Name), "save");
+                hud.Toasts.Show(F("Nothing pasted. {0}", T("This is not a tree design.")), "close", isProblem: true);
+                hud.Toasts.Show(F("Saved in Pictures, {0}: {1}", "Christmas trees", main.Session.Design.Name + " 2026-12-24 18.00.00.png"), "photo", T("Show", "file"), () => { });
                 break;
             case "quality": hud.ShowQuality(); break;
+            case "language": hud.ShowLanguages(); break;
         }
     }
 

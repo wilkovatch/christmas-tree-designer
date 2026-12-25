@@ -10,7 +10,7 @@ public partial class Toasts : VBoxContainer
 
     public Toasts() { Alignment = AlignmentMode.End; MouseFilter = MouseFilterEnum.Ignore; this.Gap(8); }
 
-    public void Show(string text, string icon = "check", string action = null, Action act = null, bool isProblem = false)
+    public Control Show(string text, string icon = "check", string action = null, Action act = null, bool isProblem = false)
     {
         while (GetChildCount() >= Most) { var oldest = GetChild(0); RemoveChild(oldest); oldest.QueueFree(); }
         var toast = new Glass(8, 12, 0.9f) { SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
@@ -22,7 +22,11 @@ public partial class Toasts : VBoxContainer
             Texture = Icons.Get(icon), Modulate = isProblem ? Skin.Danger : Skin.Gold, CustomMinimumSize = new(18, 18), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore,
         });
-        row.AddChild(Skin.Label(text));
+        var label = Skin.Label(text);
+        // names of files and messages of the system can be long
+        float room = Size.X - (act != null ? 90 + Skin.WidthOf(action) : 90);
+        if (Skin.WidthOf(text) > room) { label.AutowrapMode = TextServer.AutowrapMode.WordSmart; label.CustomMinimumSize = new(room, 0); }
+        row.AddChild(label);
         if (act != null)
         {
             var button = Skin.Button(action);
@@ -38,5 +42,6 @@ public partial class Toasts : VBoxContainer
         tween.TweenInterval(act != null ? 9 : isProblem ? 5 : 3);
         tween.TweenProperty(toast, "modulate:a", 0f, 0.4);
         tween.TweenCallback(Callable.From(toast.QueueFree));
+        return toast;
     }
 }

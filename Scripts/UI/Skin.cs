@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using Godot;
 
 namespace ChristmasTree;
@@ -11,15 +13,44 @@ public static class Skin
     // Theme type variations of Button
     public const string Primary = "PrimaryButton", Ghost = "GhostButton", Tile = "TileButton", Segment = "SegmentButton", Rail = "RailButton", Card = "CardButton", Item = "ItemButton";
 
-    public static readonly Font Regular = MakeFont(400, "Segoe UI Variable Text", "Segoe UI"), Bold = MakeFont(600, "Segoe UI Variable Text", "Segoe UI"),
-        Serif = MakeFont(400, "Georgia", "Constantia", "DejaVu Serif", "Times New Roman");
+    private static readonly string[] Common = ["Inter", "Noto Sans", "Helvetica Neue", "DejaVu Sans"], Sans = ["Segoe UI Variable Text", "Segoe UI"];
+    public static Font Regular { get; private set; }
+    public static Font Bold { get; private set; }
+    public static Font Serif { get; private set; }
+
+    /// <summary>
+    /// Makes the fonts for a language. Where it has its own, they are also for its Latin letters and quotation marks, which are
+    /// wider there. Chinese and Japanese write some of the same characters differently, so one cannot stand in for the other.
+    /// An interface that was made before keeps its old fonts and theme.
+    /// </summary>
+    public static void UseFonts(Language language)
+    {
+        string[] sans = [.. language.Fonts, .. Sans];
+        Regular = MakeFont(400, sans); Bold = MakeFont(600, sans); Serif = MakeFont(400, "Georgia", "Constantia", "DejaVu Serif", "Times New Roman");
+        if (language.Fonts.Length > 0) Serif.Fallbacks = new() { MakeFont(400, language.Fonts) };
+        _theme = null;
+    }
+
+    /// <summary>A font for the name of a language in its own writing, whatever the current one is.</summary>
+    public static Font FontOf(Language language) => language.Fonts.Length == 0 ? Regular : MakeFont(400, language.Fonts);
+
+    public static float WidthOf(string text, int size = 14, Font font = null) => (font ?? Regular).GetStringSize(text, fontSize: size).X;
+
+    /// <summary>The largest size at which all the texts fit in a width, at least the smallest one given.</summary>
+    public static int SizeToFit(string[] texts, float width, int size, int smallest)
+    {
+        while (size > smallest && texts.Any(text => WidthOf(text, size) > width)) size--;
+        return size;
+    }
+
+    static Skin() => UseFonts(Texts.Current);
 
     private static Theme _theme;
     public static Theme Theme => _theme ??= MakeTheme();
 
     private static SystemFont MakeFont(int weight, params string[] names) => new()
     {
-        FontNames = [.. names, "Inter", "Noto Sans", "Helvetica Neue", "DejaVu Sans"], FontWeight = weight, MultichannelSignedDistanceField = false,
+        FontNames = [.. names, .. Common], FontWeight = weight, MultichannelSignedDistanceField = false,
         SubpixelPositioning = TextServer.SubpixelPositioning.Auto, Hinting = TextServer.Hinting.Light,
     };
 

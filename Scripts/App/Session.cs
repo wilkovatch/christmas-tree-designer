@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using Godot;
 
 namespace ChristmasTree;
 
@@ -27,6 +29,13 @@ public sealed class Session
     /// <summary>After every change. The argument is true when <see cref="Design"/> is another object than before.</summary>
     public event Action<bool> Changed;
 
+    /// <summary>Calls a listener after every change for as long as a node is in the tree: the interface is made again when the language changes.</summary>
+    public void Listen(Node owner, Action<bool> listener)
+    {
+        Changed += listener;
+        owner.TreeExiting += () => Changed -= listener;
+    }
+
     private readonly List<State> _undo = new(), _redo = new();
     private readonly Dictionary<string, string> _saved = new();
     private State _now;
@@ -49,7 +58,7 @@ public sealed class Session
     {
         _saved.Clear();
         if (file != null && DesignFiles.TryLoad(file, out var saved, out _)) { _now = _now with { File = file }; _saved[file] = saved.ToJson(); }
-        else if (Presets.Find(Design.Name)?.Design().ToJson() == _now.Json) _saved[""] = _now.Json;
+        else if (Presets.All.Append(Presets.BareTree).Any(preset => preset.Is(Design))) _saved[""] = _now.Json;
     }
 
     /// <summary>

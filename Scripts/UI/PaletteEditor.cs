@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using static ChristmasTree.Texts;
 
 namespace ChristmasTree;
 
@@ -23,7 +24,7 @@ public partial class PaletteEditor : Control
     public PaletteEditor()
     {
         MouseDefaultCursorShape = CursorShape.PointingHand;
-        TooltipText = "Click a color to change it, drag to reorder, right-click to remove";
+        TooltipText = T("Click a color to change it, drag to reorder, right-click to remove");
         Resized += Measure;
         MouseExited += () => { _hover = -1; QueueRedraw(); };
     }
@@ -101,13 +102,13 @@ public partial class PaletteEditor : Control
         if (i == _colors.Count) { _colors.Add(Another()); Report(true); }
         var overlay = Overlay.Of(this);
         _edited = i;
-        var pane = new ColorPane(_colors[i], ColorsInUse(), $"Color {i + 1} of {_colors.Count}");
+        var pane = new ColorPane(_colors[i], ColorsInUse(), F("Color {0} of {1}", i + 1, _colors.Count));
         pane.Changed += (color, done) => { if (i >= _colors.Count) return; _colors[i] = color; Report(done); };
         var tools = new HBoxContainer().Gap(4);
-        tools.AddChild(Tool("left", "Earlier in the order", i > 0, () => Move(i, i - 1), i - 1));
-        tools.AddChild(Tool("right", "Later in the order", i < _colors.Count - 1, () => Move(i, i + 1), i + 1));
+        tools.AddChild(Tool("left", T("Earlier in the order"), i > 0, () => Move(i, i - 1), i - 1));
+        tools.AddChild(Tool("right", T("Later in the order"), i < _colors.Count - 1, () => Move(i, i + 1), i + 1));
         tools.AddChild(new Control().Fill());
-        var remove = Skin.Button("Remove", "trash", Skin.Ghost);
+        var remove = Skin.Button(T("Remove"), "trash", Skin.Ghost);
         remove.Disabled = _colors.Count < 2;
         remove.Pressed += () => { overlay.CloseTop(); Remove(i); };
         tools.AddChild(remove);
