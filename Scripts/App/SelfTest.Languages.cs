@@ -36,7 +36,7 @@ public sealed partial class SelfTest
             }
             string date = new DateTime(2026, 12, 24, 18, 5, 0).ToString(Texts.T("d MMM yyyy, HH:mm", "date"), Texts.Culture);
             Check(new[] { "24", "2026", "18:05" }.All(date.Contains), $"{language.Code}: a date is written {date}");
-            foreach (var type in new[] { typeof(TreeOptions), typeof(OrnamentLayer), typeof(LightString), typeof(Garland), typeof(TopperOptions), typeof(BaseOptions), typeof(SceneOptions) })
+            foreach (var type in new[] { typeof(TreeOptions), typeof(OrnamentLayer), typeof(LightString), typeof(Garland), typeof(TopperOptions), typeof(BaseOptions), typeof(SceneOptions), typeof(PhotoOptions), typeof(ModelOptions) })
                 foreach (var enumType in DesignRules.OptionsOf(type).Select(o => o.Property.PropertyType).Where(t => t.IsEnum))
                 {
                     var names = Enum.GetValues(enumType).Cast<Enum>().Select(Texts.T).ToList();
@@ -99,7 +99,7 @@ public sealed partial class SelfTest
             {
                 string rest = text;
                 while (Regex.Replace(rest, "«[^«»]*»", " ") is var less && less != rest) rest = less;
-                rest = Regex.Replace(rest, @"-?[\d.]+[ \u00a0]?(m|cm|°/s)?(?!\w)|#[0-9a-f]{6}|\bF\d+\b|\b[A-Z]\b|Christmas trees|[\w-. ]+\.png", " ");
+                rest = Regex.Replace(rest, @"-?[\d.]+[ \u00a0]?(mm|m|cm|°/s)?(?!\w)|#[0-9a-f]{6}|\bF\d+\b|\b[A-Z]\b|Christmas trees|[\w-. ]+\.png", " ");
                 if (Texts.Languages.Any(l => l.Name == text)) return;
                 Check(!rest.Any(char.IsLetter), $"{where}: \"{text}\" is not put through T()");
             }
@@ -313,7 +313,7 @@ public sealed partial class SelfTest
         await Frames();
         foreach (var (name, show) in new (string, Action)[]
         {
-            ("presets", Hud.ShowPresets), ("open", Hud.ShowOpen), ("save", Hud.ShowSave), ("help", Hud.ShowHelp), ("quality", Hud.ShowQuality), ("languages", Hud.ShowLanguages),
+            ("presets", Hud.ShowPresets), ("open", Hud.ShowOpen), ("save", Hud.ShowSave), ("help", Hud.ShowHelp), ("quality", Hud.ShowQuality), ("languages", Hud.ShowLanguages), ("export", Hud.ShowExport),
             ("palettes", palette.OpenPalettes), ("color of a set", () => palette.Editor.Open(0)), ("color", color.Open),
         })
         {
@@ -348,11 +348,30 @@ public sealed partial class SelfTest
         Hud.Toasts.Show(Texts.F("Nothing pasted. {0}", Texts.T("This design has a part that cannot be read.")), "close", isProblem: true);
         await Frames(); check("messages");
         foreach (var toast in Hud.Toasts.GetChildren()) toast.QueueFree();
+        Hud.Toasts.Show(Texts.F("Saved in Documents, {0}: {1} ({2} MB)", "Christmas trees", $"{Presets.Find("Midnight glass").Title} 2026-12-24 18.00.00.png", "45.6"), "model", Texts.T("Show", "file"), () => { });
+        Hud.Toasts.Show(Texts.F("No 3D model. {0}", Texts.T("This design has a part that cannot be read.")), "close", isProblem: true);
+        Hud.Toasts.Show(Texts.T("Making the 3D model…"), "model");
+        await Frames(); check("messages about the model");
+        foreach (var toast in Hud.Toasts.GetChildren()) toast.QueueFree();
         await Frames(1);
         Hud.Open(System.IO.Path.Combine(DesignFiles.Root, "no such file")); // not there
         Hud.Open(DesignFiles.Root); // a folder
         await Frames(); check("problems with files");
         foreach (var toast in Hud.Toasts.GetChildren()) toast.QueueFree();
+        await Frames(1);
+        Hud.OpenPhoto();
+        foreach (bool transparent in new[] { true, false })
+        {
+            Hud.Photo.Options.Transparent = transparent; Hud.Photo.Refresh();
+            await Frames(3); check(transparent ? "photo without a background" : "photo");
+            foreach (var row in Hud.Photo.Inspector.Rows)
+            {
+                Check(row.GetCombinedMinimumSize().X <= Inspector.RowWidth, $"photo: {row.Property.Name} needs {row.GetCombinedMinimumSize().X}, there is room for {Inspector.RowWidth}");
+                foreach (var list in row.FindChildren("*", "", true, false).OfType<Dropdown>())
+                    foreach (var text in list.Names) Check(Skin.WidthOf(text) <= Dropdown.TextWidth, $"photo: \"{text}\" is {Skin.WidthOf(text):0} wide, there is room for {Dropdown.TextWidth}");
+            }
+        }
+        Hud.ClosePhoto();
         await Frames(1);
     }
 

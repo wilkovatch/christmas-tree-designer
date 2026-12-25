@@ -9,7 +9,12 @@ uniform float fill = 0.3;
 varying vec3 at;
 varying float shade;
 
-void vertex() { at = VERTEX; }
+void vertex()
+{
+	// a long lens stands far away: the camera is always inside
+	VERTEX *= max(length(CAMERA_POSITION_WORLD) / 9.0, 1.0);
+	at = VERTEX;
+}
 
 void fragment()
 {

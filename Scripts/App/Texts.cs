@@ -81,7 +81,7 @@ public static class Texts
     /// <summary>Keys as they are written on the keyboards of the language: "Ctrl+S" is "Strg+S" in German.</summary>
     public static string Keys(string keys) => string.Join("+", keys.Split('+').Select(key => key switch
     {
-        "Ctrl" => T("Ctrl", "key"), "Space" => T("Space", "key"), "Home" => T("Home", "key"), "Tab" => T("Tab", "key"), "Esc" => T("Esc", "key"), _ => key,
+        "Ctrl" => T("Ctrl", "key"), "Shift" => T("Shift", "key"), "Space" => T("Space", "key"), "Home" => T("Home", "key"), "Tab" => T("Tab", "key"), "Esc" => T("Esc", "key"), _ => key,
     }));
 
     /// <summary>A tooltip that also tells the key: "Undo (Ctrl+Z)".</summary>

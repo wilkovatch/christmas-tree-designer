@@ -17,7 +17,7 @@ public static partial class TextList
     /// <summary>A text and one of the places where it is used.</summary>
     public sealed record Entry(string Text, string Context, string Where);
 
-    private static readonly Type[] Options = [typeof(TreeOptions), typeof(OrnamentLayer), typeof(LightString), typeof(Garland), typeof(TopperOptions), typeof(BaseOptions), typeof(SceneOptions), typeof(HangBrush)];
+    private static readonly Type[] Options = [typeof(TreeOptions), typeof(OrnamentLayer), typeof(LightString), typeof(Garland), typeof(TopperOptions), typeof(BaseOptions), typeof(SceneOptions), typeof(HangBrush), typeof(PhotoOptions), typeof(ModelOptions)];
 
     private static string SourceFolder => ProjectSettings.GlobalizePath("res://Scripts");
 

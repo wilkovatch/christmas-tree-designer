@@ -10,7 +10,7 @@ namespace ChristmasTree;
 /// <summary>The user arguments (after "--"), as --name or --name=value. Those of <see cref="Main"/> are listed there.</summary>
 public sealed class CommandLine
 {
-    public const string Names = "design preset random folder quality size window screenshot camera time no-ui ui tab layer scroll panel hang dialog photo previews language texts test";
+    public const string Names = "design preset random folder quality size window screenshot camera time no-ui ui tab layer scroll panel hang dialog photo with model previews language texts test";
 
     private readonly Dictionary<string, string> _values = new();
 
@@ -31,7 +31,7 @@ public sealed class CommandLine
     public double Number(string name, double fallback) => Has(name) ? double.Parse(Get(name), CultureInfo.InvariantCulture) : fallback;
 
     /// <summary>A run that does something and quits by itself: it leaves the user's files and screen alone.</summary>
-    public bool IsAutomated => Has("screenshot") || Has("photo") || Has("previews") || Has("texts") || Has("test");
+    public bool IsAutomated => Has("screenshot") || Has("photo") || Has("model") || Has("previews") || Has("texts") || Has("test");
 
     /// <summary>The design asked for by --design, --preset or --random, or null.</summary>
     public TreeDesign Design()
@@ -40,6 +40,17 @@ public sealed class CommandLine
         if (Has("random")) return RandomDesign.Make((int)Number("random", 1));
         if (!Has("preset")) return null;
         return Presets.Find(Get("preset"))?.Design() ?? throw new ArgumentException($"No preset \"{Get("preset")}\". There are: {string.Join(", ", Presets.All.Select(p => p.Name))}");
+    }
+
+    /// <summary>Applies --with=Look=Sepia,Transparent=true to the options of a picture or a 3D model.</summary>
+    public void SetOptions(object options)
+    {
+        foreach (var part in (Get("with") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var (name, value) = part.Split('=') is [var n, var v] ? (n, v) : (part, "true");
+            var property = options.GetType().GetProperty(name) is { CanWrite: true } found ? found : throw new ArgumentException($"There is no option \"{name}\"");
+            property.SetValue(options, property.PropertyType.IsEnum ? Enum.Parse(property.PropertyType, value) : Convert.ChangeType(value, property.PropertyType, CultureInfo.InvariantCulture));
+        }
     }
 
     public void SetView(OrbitCamera camera)

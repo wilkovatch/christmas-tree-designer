@@ -31,11 +31,12 @@ public static class DesignRules
         return true;
     }
 
-    /// <summary>The value an option is reset to. The colours of a tree depend on its type.</summary>
+    /// <summary>The value an option is reset to. The colours of a tree depend on its type, the view of a picture on the one before.</summary>
     public static object DefaultOf(object target, PropertyInfo property)
     {
         if (target is TreeOptions tree && property.Name == nameof(TreeOptions.Color)) return TreeStyles.DefaultColor(tree.Style);
         if (target is TreeOptions leaves && property.Name == nameof(TreeOptions.TipColor)) return TreeStyles.DefaultTipColor(leaves.Style);
+        if (target is PhotoOptions { Start: { } start }) return property.GetValue(start);
         return property.GetValue(Activator.CreateInstance(target.GetType()));
     }
 

@@ -21,6 +21,15 @@ public static class DesignFiles
 
     private static readonly string[] Reserved = ["CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"];
 
+    /// <summary>A path for something made out of a design that is still free. The folder is there afterwards.</summary>
+    public static string NewFile(string folder, string name, string extension)
+    {
+        Directory.CreateDirectory(folder);
+        string start = Path.GetFileNameWithoutExtension(PathOf(name)) + DateTime.Now.ToString(" yyyy-MM-dd HH.mm.ss"), path = Path.Combine(folder, start + extension);
+        for (int i = 2; File.Exists(path); i++) path = Path.Combine(folder, $"{start} ({i}){extension}");
+        return path;
+    }
+
     /// <summary>The file a design of this name is saved in.</summary>
     public static string PathOf(string name)
     {

@@ -13,8 +13,8 @@ namespace ChristmasTree;
 /// --window=normal|offscreen (see SessionWindow), --folder=path to keep the user's files elsewhere, --language=code (without it an
 /// automated run speaks English).</para>
 /// <para>--screenshot=file.png saves a picture and quits: --camera=yaw,pitch,zoom,target, --time=seconds before it; without --ui
-/// it is clean. With --ui: --tab=Ornaments, --layer=n, --panel=closed, --hang, --dialog=presets|open|save|help|palette|color|quality|language|toast.</para>
-/// <para>--photo=file.png saves the picture that the key P takes. --previews[=name] renders the presets' pictures into Previews. --test runs the self-tests (exit code 0 or 1), --test=stage only the parts with "stage" in their names, and with
+/// it is clean. With --ui: --tab=Ornaments, --layer=n, --panel=closed, --hang, --dialog=presets|open|save|help|palette|color|quality|language|toast|photo|model.</para>
+/// <para>--photo=file.png takes a picture, --with=Look=Sepia,Transparent=true sets options of it (see PhotoOptions; also for --dialog=photo). --model=file.glb exports the tree, --with=Detail=Light,Base=false sets options of it (see ModelOptions). --previews[=name] renders the presets' pictures into Previews. --test runs the self-tests (exit code 0 or 1), --test=stage only the parts with "stage" in their names, and with
 /// --language=de those about languages test only German.
 /// --texts=file.txt lists all the texts to translate.</para>
 /// </summary>
@@ -36,7 +36,8 @@ public partial class Main : Node3D
         try { await Start(); }
         catch (Exception e)
         {
-            GD.PrintErr(e is ArgumentOutOfRangeException or NullReferenceException ? e.ToString() : e.Message);
+            // wrong arguments and missing files explain themselves, a mistake in the program does not
+            GD.PrintErr(e.GetType() == typeof(ArgumentException) || e is IOException ? e.Message : e.ToString());
             // a last design that cannot be shown must not keep the program from starting the next time
             if (_restoring) DesignFiles.SetLastAside();
             GetTree().Quit(1);
@@ -89,6 +90,7 @@ public partial class Main : Node3D
 
         if (line.Has("test")) GetTree().Quit(await new SelfTest(this, line.Get("test"), Texts.Find(line.Get("language"))).Run() ? 0 : 1);
         else if (line.Has("previews")) { await Automation.RenderPreviews(this, line); GetTree().Quit(); }
+        else if (line.Has("model")) { await Automation.ExportModel(this, line); GetTree().Quit(); }
         else if (line.Has("photo")) { await Automation.TakePhoto(this, line); GetTree().Quit(); }
         else if (line.Has("screenshot")) { await Automation.TakeScreenshot(this, line); GetTree().Quit(); }
         else
@@ -125,6 +127,7 @@ public partial class Main : Node3D
         var old = Hud; var layer = old.GetParent();
         var place = old.Place;
         old.Hang.Turn(false);
+        old.ClosePhoto();
         layer.RemoveChild(old);
         old.QueueFree();
         layer.AddChild(Hud = MakeHud());

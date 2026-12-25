@@ -47,6 +47,8 @@ public partial class Forest : Place
         AddChild(_snow = new Snowfall());
     }
 
+    public override void Tick(float delta) => Reaching(_moon, 38);
+
     public override void Apply(SceneOptions scene, TreeShape shape, Godot.Environment environment)
     {
         float clearing = 5.2f + Mathf.Clamp(shape.MaxRadius, 0.3f, 1.7f) + Math.Max(shape.Height - 2.2f, 0) * 0.5f;

@@ -189,7 +189,10 @@ public partial class Garlands : StagePart
         var multi = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = mesh, InstanceCount = count };
         multi.Buffer = buffer;
         multi.CustomAabb = new Aabb(low, high - low).Grow(reach);
-        AddChild(new MultiMeshInstance3D { Multimesh = multi, MaterialOverride = material });
+        var node = new MultiMeshInstance3D { Multimesh = multi, MaterialOverride = material };
+        // the 3D model has simpler pieces
+        foreach (var (name, known) in _meshes) if (known == mesh) node.SetMeta("piece", name);
+        AddChild(node);
     }
 
     private void AddThread(List<SurfacePath> paths, Color color, float radius)

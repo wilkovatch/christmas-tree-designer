@@ -8,6 +8,10 @@ namespace ChristmasTree;
 /// <summary>The strings of lights: bulbs, wires, their effects, and the light they give.</summary>
 public partial class LightStrings : StagePart
 {
+    /// <summary>The strings that are on, and their wires.</summary>
+    public List<(MultiMeshInstance3D Node, BulbSet Bulbs)> Shown { get; } = new();
+    public List<MeshInstance3D> Wires { get; } = new();
+
     private const float DefaultSize = 1.4f, DefaultCount = 220;
 
     private readonly Dictionary<BulbType, BulbShape> _shapes = new();
@@ -24,7 +28,7 @@ public partial class LightStrings : StagePart
         if (_strings != null) { RemoveChild(_strings); _strings.QueueFree(); }
         AddChild(_strings = new Node3D { Name = "Strings" });
         if (_glow == null) AddChild(_glow = new BulbGlow { Name = "Glow" });
-        _animated.Clear();
+        _animated.Clear(); Shown.Clear(); Wires.Clear();
 
         Router upright = new(shape, true, false), around = shape.Planks.Count > 0 ? new(shape, false, true) : upright;
         var sets = new List<BulbSet>(); var strengths = new List<float>(); var areas = new List<float>();
@@ -72,7 +76,8 @@ public partial class LightStrings : StagePart
                 var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/wire.gdshader") };
                 material.SetShaderParameter("color", options.WireColor);
                 material.SetShaderParameter("radius", wire);
-                _strings.AddChild(new MeshInstance3D { Mesh = Thread.Mesh(paths, wire, material), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+                var node = new MeshInstance3D { Mesh = Thread.Mesh(paths, wire, material), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+                _strings.AddChild(node); Wires.Add(node);
             }
         }
         for (int i = 0; i < bulbs.Count; i++)
@@ -256,7 +261,8 @@ public partial class LightStrings : StagePart
         var bounds = new Aabb(bulbs.Position[0], Vector3.Zero);
         foreach (var p in bulbs.Position) bounds = bounds.Expand(p);
         multi.CustomAabb = bounds.Grow(2.5f * size + 0.1f);
-        _strings.AddChild(new MultiMeshInstance3D { Multimesh = multi, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        var node = new MultiMeshInstance3D { Multimesh = multi, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        _strings.AddChild(node); Shown.Add((node, bulbs));
         if (bulbs.IsAnimated) _animated.Add((multi, bulbs, index, options.Speed));
     }
 

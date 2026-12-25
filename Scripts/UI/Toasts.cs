@@ -10,7 +10,8 @@ public partial class Toasts : VBoxContainer
 
     public Toasts() { Alignment = AlignmentMode.End; MouseFilter = MouseFilterEnum.Ignore; this.Gap(8); }
 
-    public Control Show(string text, string icon = "check", string action = null, Action act = null, bool isProblem = false)
+    /// <summary>One that stays is there until it is freed.</summary>
+    public Control Show(string text, string icon = "check", string action = null, Action act = null, bool isProblem = false, bool stays = false)
     {
         while (GetChildCount() >= Most) { var oldest = GetChild(0); RemoveChild(oldest); oldest.QueueFree(); }
         var toast = new Glass(8, 12, 0.9f) { SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
@@ -39,6 +40,7 @@ public partial class Toasts : VBoxContainer
         toast.Modulate = new(1, 1, 1, 0);
         var tween = toast.CreateTween();
         tween.TweenProperty(toast, "modulate:a", 1f, 0.15);
+        if (stays) return toast;
         tween.TweenInterval(act != null ? 9 : isProblem ? 5 : 3);
         tween.TweenProperty(toast, "modulate:a", 0f, 0.4);
         tween.TweenCallback(Callable.From(toast.QueueFree));

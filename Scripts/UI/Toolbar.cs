@@ -36,6 +36,7 @@ public sealed class Toolbar
         right.AddChild(Tool("save", Tip(T("Save this design"), "Ctrl+S"), hud.Save));
         right.AddChild(Tool("copy", Tip(T("Copy the design as text"), "Ctrl+C"), hud.Copy));
         right.AddChild(Tool("paste", Tip(T("Paste a design"), "Ctrl+V"), hud.Paste));
+        right.AddChild(Tool("model", Tip(T("Export a 3D model"), "Ctrl+E"), hud.ShowExport));
         right.AddChild(Gap());
         right.AddChild(_moon = Tool("moon", Tip(T("Lights out: only the tree shines"), "L"), hud.LightsOut));
         right.AddChild(_light = new ValueSlider { CustomMinimumSize = new(84, 30), TooltipText = T("Room light") });
@@ -46,8 +47,8 @@ public sealed class Toolbar
         right.AddChild(Languages = Tool("language", T("Language"), hud.ShowLanguages));
         right.AddChild(Tool("help", Tip(T("Mouse and keys"), "F1"), hud.ShowHelp));
         right.AddChild(Gap());
-        var photo = Skin.Button(T("Photo"), "photo", null, Tip(T("Save a picture"), "P"));
-        photo.CustomMinimumSize = new(0, 34); photo.Pressed += hud.TakePhoto;
+        var photo = Skin.Button(T("Photo"), "photo", null, Tip(T("Prepare a picture: view, effects, background"), "P"));
+        photo.CustomMinimumSize = new(0, 34); photo.Pressed += hud.OpenPhoto;
         right.AddChild(photo);
 
         session.Listen(Left, _ => Refresh());

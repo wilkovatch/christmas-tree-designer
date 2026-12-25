@@ -47,6 +47,10 @@ public sealed partial class SelfTest
             await TestAsync("layers", LayerLists);
             await TestAsync("hanging by hand", HangingByHand);
             await TestAsync("reported bugs", ReportedBugs);
+            await TestAsync("photo mode", PhotoModeWorks);
+            await TestAsync("3D model file", ModelFiles);
+            await TestAsync("3D models of the presets", () => ModelsOf(Presets.All.Select(p => p.Design())));
+            await TestAsync("3D models of extreme designs", () => ModelsOf(ExtremeModels()));
             Test("translations", Translations);
             await TestAsync("nothing left in English", NothingForgotten);
             await TestAsync("changing the language", SwitchLanguage);

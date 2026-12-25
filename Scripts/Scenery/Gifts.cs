@@ -180,17 +180,13 @@ public partial class Gifts : Node3D
 
     private void Draw()
     {
-        int round = 0, uncovered = 0;
-        foreach (var gift in _placed) { if (gift.Round) round++; if (!gift.Covered) uncovered++; }
-        _boxes.InstanceCount = _placed.Count - round; _drums.InstanceCount = round; _bands.InstanceCount = _placed.Count * 2; _bows.InstanceCount = uncovered;
-        int b = 0, d = 0, r = 0, w = 0;
+        Instances boxes = new(), drums = new(), bands = new(), bows = new();
         foreach (var gift in _placed)
         {
             var place = new Transform3D(new Basis(Vector3.Up, gift.Turn), gift.Position);
             var custom = new Color(gift.Pattern / 8f, gift.Chance, gift.Round ? 1 : 0, 0);
             var body = place * new Transform3D(Basis.FromScale(gift.Size), Vector3.Zero);
-            if (gift.Round) { _drums.SetInstanceTransform(d, body); _drums.SetInstanceColor(d, gift.Paper); _drums.SetInstanceCustomData(d++, custom); }
-            else { _boxes.SetInstanceTransform(b, body); _boxes.SetInstanceColor(b, gift.Paper); _boxes.SetInstanceCustomData(b++, custom); }
+            (gift.Round ? drums : boxes).Add(body).With(gift.Paper).With(custom);
 
             float small = Math.Min(gift.Size.X, gift.Size.Z), ribbon = Mathf.Clamp(small * 0.11f, 0.006f, 0.05f), thick = 0.0016f + small * 0.004f;
             // now and then the ribbons cross off the middle
@@ -200,11 +196,11 @@ public partial class Gifts : Node3D
             Band(new Vector3(0, 0, cross.Z), new Vector3(gift.Size.X + 2 * thick, over.Y - 0.0004f, ribbon));
             if (gift.Covered) continue;
             float bow = Mathf.Clamp(small * 0.62f, 0.03f, 0.24f);
-            _bows.SetInstanceTransform(w, place * new Transform3D(new Basis(Vector3.Up, gift.Chance * 1.4f + 0.4f).Scaled(Vector3.One * bow), over + cross));
-            _bows.SetInstanceColor(w++, gift.Ribbon);
+            bows.Add(place * new Transform3D(new Basis(Vector3.Up, gift.Chance * 1.4f + 0.4f).Scaled(Vector3.One * bow), over + cross)).With(gift.Ribbon);
 
-            void Band(Vector3 offset, Vector3 size) { _bands.SetInstanceTransform(r, place * new Transform3D(Basis.FromScale(size), offset)); _bands.SetInstanceColor(r++, gift.Ribbon); }
+            void Band(Vector3 offset, Vector3 size) => bands.Add(place * new Transform3D(Basis.FromScale(size), offset)).With(gift.Ribbon);
         }
+        boxes.Fill(_boxes); drums.Fill(_drums); bands.Fill(_bands); bows.Fill(_bows);
     }
 
     // a full bow of ribbon, 1 wide, lying on y = 0: two rings of loops, a knot and two tails

@@ -17,7 +17,7 @@ public partial class Studio : Place
 
     public override void _Ready()
     {
-        // a floor that bends up into a dome, wider than the camera ever goes
+        // a floor that bends up into a dome; the shader makes it larger for a camera that is far away
         const float floor = 9, bend = 6.5f, height = 13;
         var profile = new System.Collections.Generic.List<Vector2> { new(0, 0), new(1.5f, 0), new(4, 0), new(floor, 0) };
         for (int i = 1; i <= 14; i++) { float a = Mathf.Pi / 2 * i / 14; profile.Add(new(floor + bend * Mathf.Sin(a), bend * (1 - Mathf.Cos(a)))); }
@@ -25,7 +25,7 @@ public partial class Studio : Place
         // the inside is seen: from the top down, the lathe faces the other way
         profile.Reverse();
         var kit = new MeshKit(); kit.Lathe(profile, 72);
-        AddChild(new MeshInstance3D { Name = "Backdrop", Layers = BackdropLayer, Mesh = kit.ToMesh(_backdrop), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        AddChild(new MeshInstance3D { Name = "Backdrop", Layers = BackdropLayer, Mesh = kit.ToMesh(_backdrop), CustomAabb = new Aabb(-Vector3.One * 200, Vector3.One * 400), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         // soft boxes all around, for the shiny ornaments to reflect
         for (int i = 0; i < 5; i++)
         {
@@ -72,6 +72,7 @@ public partial class Studio : Place
     /// <summary>The lamps go around with the camera, as if the tree turned in front of it: every side is lit as well as the front.</summary>
     public override void Tick(float delta)
     {
+        Reaching(_key, 22);
         if (GetViewport().GetCamera3D() is { } camera) _lamps.Rotation = new Vector3(0, Mathf.Atan2(camera.GlobalPosition.X, camera.GlobalPosition.Z), 0);
     }
 }

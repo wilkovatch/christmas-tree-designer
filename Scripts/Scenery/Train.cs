@@ -25,6 +25,7 @@ public partial class Train : Node3D
     private readonly Vector4[] _puffs = new Vector4[Puffs]; // place, age in seconds
     private MeshInstance3D _track;
     private MultiMesh _wheels, _smoke;
+    private readonly Instances _places = new();
     private ShaderMaterial _prop;
     private float _radius, _scale = 1, _speed, _way, _sincePuff;
     private int _nextPuff;
@@ -88,7 +89,6 @@ public partial class Train : Node3D
         _way += delta * _speed * 0.34f * _scale;
         // starts in front of the tree, where it is seen
         float angle = Mathf.Pi / 2 - 0.25f - _way / _radius, at = 0;
-        int wheel = 0;
         for (int i = 0; i < 5; i++)
         {
             float middle = angle + (at + Lengths[i] / 2) * _scale / _radius;
@@ -102,9 +102,10 @@ public partial class Train : Node3D
                     var spin = new Basis(Vector3.Back, -_way / (radius * _scale)) * Basis.FromScale(new Vector3(radius, radius, side));
                     // the front and back axles of a long vehicle follow the curve
                     float bend = _radius / _scale - Mathf.Sqrt(Mathf.Pow(_radius / _scale, 2) - x * x);
-                    _wheels.SetInstanceTransform(wheel++, place * new Transform3D(spin, new Vector3(x, RailTop + radius, side * HalfGauge - bend)));
+                    _places.Add(place * new Transform3D(spin, new Vector3(x, RailTop + radius, side * HalfGauge - bend)));
                 }
         }
+        _places.Fill(_wheels);
         float turn = -_way / (DriverRadius * _scale);
         for (int i = 0; i < 2; i++) _rods[i].Position = new Vector3(Crank * Mathf.Cos(turn + i * Mathf.Pi / 2),
             RailTop + DriverRadius + Crank * Mathf.Sin(turn + i * Mathf.Pi / 2), (i == 0 ? 1 : -1) * (HalfGauge + 0.0085f));

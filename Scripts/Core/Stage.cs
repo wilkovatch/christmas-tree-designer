@@ -11,6 +11,8 @@ public static class Layers
     /// <summary>What is only a help on the screen and not in photos. (4 is used by the room's ceiling and the studio's backdrop.)</summary>
     public const uint Ghost = 8;
     public const uint Scenery = 1, Tree = 2;
+    /// <summary>Besides Scenery: the lamps of a place, which light the tree even in pictures without the place, and what stands or lies under the tree.</summary>
+    public const uint Lamps = 16, Base = 32;
 
     public static void Set(Node node, uint layers)
     {

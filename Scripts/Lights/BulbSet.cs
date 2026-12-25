@@ -25,6 +25,8 @@ public sealed class BulbSet
     private readonly Vector3[] _palette;
     private readonly LightEffect _effect;
     private readonly float _brightness;
+    /// <summary>The level of a bulb that is fully on.</summary>
+    public float Brightness => _brightness;
 
     public BulbSet(LightString options, int count, Rng rng)
     {

@@ -42,7 +42,7 @@ public partial class DesignPanel : Glass
     public DesignPanel(Session session, HangTool hang) : base(8, 18)
     {
         _session = session; _hang = hang;
-        Inspector.Measure(typeof(TreeOptions), typeof(OrnamentLayer), typeof(LightString), typeof(Garland), typeof(TopperOptions), typeof(BaseOptions), typeof(SceneOptions));
+        Inspector.Measure(typeof(TreeOptions), typeof(OrnamentLayer), typeof(LightString), typeof(Garland), typeof(TopperOptions), typeof(BaseOptions), typeof(SceneOptions), typeof(PhotoOptions), typeof(ModelOptions));
         var columns = new HBoxContainer().Gap(8);
         AddChild(columns);
 

@@ -11,6 +11,9 @@ public partial class Ornaments : StagePart
     // the room's light only changes the materials
     protected override object[] Inputs(TreeDesign design) => new object[] { design.Ornaments, design.Placed, design.Scene.Light, design.Scene.Setting };
 
+    /// <summary>What is on the tree: a node for each type and finish.</summary>
+    public List<(MultiMeshInstance3D Node, OrnamentType Type, Finish Finish)> Batches { get; } = new();
+
     private readonly Dictionary<OrnamentType, OrnamentModel> _models = new();
     private readonly Dictionary<(OrnamentType, Finish), ShaderMaterial> _materials = new();
     private readonly List<Hung> _placed = new();
@@ -33,7 +36,7 @@ public partial class Ornaments : StagePart
 
     private void Hang(TreeDesign design, TreeShape shape)
     {
-        Clear();
+        Clear(); Batches.Clear();
         _ghost = null; _shape = shape;
         _placer = new OrnamentPlacer(shape);
         for (int i = 0; i < design.Ornaments.Count; i++) _placer.AddLayer(design.Ornaments[i], Model(design.Ornaments[i].Type), i);
@@ -62,8 +65,9 @@ public partial class Ornaments : StagePart
         {
             if (!_materials.TryGetValue(kind, out var material)) _materials[kind] = material = OrnamentLook.Material(kind.Item2, Model(kind.Item1));
             using var multimesh = instances.ToMultiMesh(Model(kind.Item1).Mesh);
-            AddChild(new MultiMeshInstance3D { Multimesh = multimesh, MaterialOverride = material,
-                CastShadow = kind.Item2 == Finish.Glass ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On });
+            var node = new MultiMeshInstance3D { Multimesh = multimesh, MaterialOverride = material,
+                CastShadow = kind.Item2 == Finish.Glass ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On };
+            AddChild(node); Batches.Add((node, kind.Item1, kind.Item2));
         }
         using var wire = wires.ToMultiMesh(_wire ??= WireMesh());
         if (wires.Count > 0) AddChild(new MultiMeshInstance3D { Multimesh = wire, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });

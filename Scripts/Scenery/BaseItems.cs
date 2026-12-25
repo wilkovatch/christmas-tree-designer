@@ -18,6 +18,9 @@ public partial class BaseItems : StagePart
     /// <summary>How far from the trunk the farthest thing lies.</summary>
     public float Reach => _train.Visible ? _train.Reach : _gifts.Extent;
 
+    /// <summary>The trunk stands in a mound of snow.</summary>
+    public bool IsInSnow { get; private set; }
+
     public override void _Ready()
     {
         _prop = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/room_prop.gdshader") };
@@ -34,6 +37,7 @@ public partial class BaseItems : StagePart
         var options = design.Base;
         var size = Stand.SizeFor(options.Stand, shape);
         bool snow = options.Stand == StandType.None && !options.Skirt && design.Scene.Setting == SettingType.Forest;
+        IsInSnow = snow;
         string key = $"{options.Stand} {options.StandColor.ToHtml()} {size} {shape.TrunkRadius} {snow} {shape.Options.TrunkColor.ToHtml()}";
         if (key != _standKey)
         {
@@ -56,7 +60,9 @@ public partial class BaseItems : StagePart
         if (key != _giftsKey) { _giftsKey = key; _gifts.Arrange(options, shape, size.Foot); }
 
         _train.Set(options, Math.Max(Math.Max(cloth, size.Foot + 0.1f), _gifts.Extent) + 0.11f, shape.Height);
-        Layers.Set(this, Layers.Scenery);
+        Layers.Set(this, Layers.Scenery | Layers.Base);
+        // the snow belongs to the forest
+        if (snow) _stand.Layers = Layers.Scenery;
     }
 
     private static void Swap(MeshInstance3D node, ArrayMesh mesh)

@@ -50,8 +50,8 @@ public static class Dialogs
         [
             Column(T("Mouse"), (T("Drag"), T("Turn around the tree")), (T("Wheel"), T("Closer or farther")), (T("Right drag"), T("Look higher or lower")), (T("Double-click a name"), T("Reset that option")), (T("Click a number"), T("Type a value"))),
             Column(T("Hanging by hand"), (T("Click"), T("Hang an ornament")), (T("Drag an ornament"), T("Move it")), (T("Right-click"), T("Take it off")), (Keys("Esc"), T("Done"))),
-            Column(T("Design"), ("R", T("Surprise me")), (Keys("Ctrl+Z"), T("Undo")), (Keys("Ctrl+Y"), T("Redo")), (Keys("Ctrl+S"), T("Save")), (Keys("Ctrl+O"), T("Open")), (Keys("Ctrl+C"), T("Copy the design as text")), (Keys("Ctrl+V"), T("Paste a design"))),
-            Column(T("View"), (Keys("Tab"), T("Open or close the panel")), ("H", T("Only the tree")), ("L", T("Lights out")), (Keys("Space"), T("Turn around the tree automatically")), (Keys("Home"), T("Back to the front")), ("P", T("Save a picture")), ("F11", T("Full screen")), ("F1", T("This help"))),
+            Column(T("Design"), ("R", T("Surprise me")), (Keys("Ctrl+Z"), T("Undo")), (Keys("Ctrl+Y"), T("Redo")), (Keys("Ctrl+S"), T("Save")), (Keys("Ctrl+O"), T("Open")), (Keys("Ctrl+E"), T("Export a 3D model")), (Keys("Ctrl+C"), T("Copy the design as text")), (Keys("Ctrl+V"), T("Paste a design"))),
+            Column(T("View"), (Keys("Tab"), T("Open or close the panel")), ("H", T("Only the tree")), ("L", T("Lights out")), (Keys("Space"), T("Turn around the tree automatically")), (Keys("Home"), T("Back to the front")), ("P", T("Prepare a picture")), (Keys("Shift+P"), T("Save a picture")), ("F11", T("Full screen")), ("F1", T("This help"))),
         ];
         var grid = new GridContainer { Columns = 4 };
         // before it is in the window it does not have the fonts to measure with

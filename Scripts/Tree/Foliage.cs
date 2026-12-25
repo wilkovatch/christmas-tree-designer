@@ -10,6 +10,9 @@ public partial class Foliage : StagePart
 {
     protected override object[] Inputs(TreeDesign design) => new object[] { design.Tree, design.Scene.Light };
 
+    /// <summary>The needles or strips of foil, with the kind of piece each node repeats.</summary>
+    public List<(MultiMeshInstance3D Node, bool End, int Variant)> Twigs { get; } = new();
+
     private const int Variants = 3, Clumps = 2;
     private readonly Dictionary<string, ShaderMaterial> _materials = new();
     private readonly Dictionary<int, ArrayMesh> _twigMeshes = new();
@@ -24,7 +27,7 @@ public partial class Foliage : StagePart
         if (geometry != _geometry)
         {
             _geometry = geometry;
-            Clear();
+            Clear(); Twigs.Clear();
             if (shape.Options.Style == TreeStyle.Paper) BuildPaper(shape);
             else if (shape.Options.Style == TreeStyle.Planks) BuildPlanks(shape);
             else BuildNeedled(shape);
@@ -108,7 +111,7 @@ public partial class Foliage : StagePart
             if (picked.Count == 0) continue;
             var buffer = new float[picked.Count * 16];
             for (int k = 0; k < picked.Count; k++) Array.Copy(data, picked[k] * 16, buffer, k * 16, 16);
-            AddMany(TwigMeshOf(options, end, group % Variants, false), buffer, material, box, GeometryInstance3D.ShadowCastingSetting.Off);
+            Twigs.Add((AddMany(TwigMeshOf(options, end, group % Variants, false), buffer, material, box, GeometryInstance3D.ShadowCastingSetting.Off), end, group % Variants));
             AddMany(TwigMeshOf(options, end, group % Variants, true), buffer, material, box, GeometryInstance3D.ShadowCastingSetting.ShadowsOnly);
         }
         if (options.Snow > 0) AddClumps(shape, twigs, data, box);
@@ -283,12 +286,14 @@ public partial class Foliage : StagePart
     // a very slim tree has a slimmer trunk, or there would be nothing else to see
     private static float TrunkRadius(TreeShape shape) => Math.Min(shape.TrunkRadius, 0.1f * shape.Options.Width);
 
-    private void AddMany(Mesh mesh, float[] buffer, Material material, Aabb box, GeometryInstance3D.ShadowCastingSetting shadow)
+    private MultiMeshInstance3D AddMany(Mesh mesh, float[] buffer, Material material, Aabb box, GeometryInstance3D.ShadowCastingSetting shadow)
     {
         var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = mesh, InstanceCount = buffer.Length / 16, CustomAabb = box };
         many.Buffer = buffer;
-        AddChild(new MultiMeshInstance3D { Multimesh = many, MaterialOverride = material, CastShadow = shadow });
+        var node = new MultiMeshInstance3D { Multimesh = many, MaterialOverride = material, CastShadow = shadow };
+        AddChild(node);
         many.Dispose();
+        return node;
     }
 
     // the node keeps the mesh; letting go of it here frees it with the node instead of at some garbage collection

@@ -24,9 +24,24 @@ public static class Automation
 
     public static async Task TakePhoto(Main main, CommandLine line)
     {
-        using var image = await Photographer.Take(main.Stage, main.Camera, Photographer.PhotoSize(main.GetWindow().Size), 1, line.Number("time", 1));
+        var options = new PhotoOptions();
+        options.Begin(main.Camera, main.Session.Design.Scene);
+        line.SetOptions(options);
+        using var image = await Photographer.Take(main.Stage, options, options.Pixels(main.GetWindow().Size), line.Number("time", 1));
         Write(image, line.Get("photo"));
         GD.Print($"saved {line.Get("photo")}  {image.GetSize()}");
+    }
+
+    public static async Task ExportModel(Main main, CommandLine line)
+    {
+        var options = new ModelOptions();
+        line.SetOptions(options);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var builder = ModelBuilder.Gather(main.Stage, options);
+        var file = await Task.Run(builder.Build);
+        if (Path.GetDirectoryName(line.Get("model")) is { Length: > 0 } folder) Directory.CreateDirectory(folder);
+        File.WriteAllBytes(line.Get("model"), file.Data);
+        GD.Print($"saved {line.Get("model")}  triangles {file.Triangles}  MB {file.Data.Length / 1e6:0.0}  seconds {watch.Elapsed.TotalSeconds:0.0}");
     }
 
     private static void Write(Image image, string path)
@@ -69,6 +84,13 @@ public static class Automation
                 break;
             case "quality": hud.ShowQuality(); break;
             case "language": hud.ShowLanguages(); break;
+            case "model": hud.ShowExport(); break;
+            case "photo":
+                hud.OpenPhoto();
+                line.SetOptions(hud.Photo.Options);
+                hud.Photo.Refresh();
+                hud.Photo.View.Camera.Snap();
+                break;
         }
     }
 

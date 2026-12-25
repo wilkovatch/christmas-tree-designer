@@ -13,6 +13,11 @@ public abstract partial class Place : Node3D
     /// <summary>How far from the trunk things lie on the floor.</summary>
     public float Reach { get; set; }
 
+    /// <summary>How far away the farthest camera is.</summary>
+    public float Farthest { get; set; }
+    /// <summary>Shadows must reach as far as the tree is away from the camera, but the farther they do, the coarser they are.</summary>
+    protected void Reaching(DirectionalLight3D lamp, float usual) => lamp.DirectionalShadowMaxDistance = Math.Max(usual, Farthest + 8);
+
     /// <summary>Follows the options. Cheap: runs while a slider is dragged.</summary>
     public abstract void Apply(SceneOptions scene, TreeShape shape, Godot.Environment environment);
     /// <summary>What moves on its own, every frame.</summary>
@@ -39,7 +44,7 @@ public abstract partial class Place : Node3D
     /// <summary>What shiny ornaments reflect: the place without the tree, seen from the middle of the tree.</summary>
     protected void PlaceProbe(Vector3 at, Vector3 size, Vector3 center, bool interior)
     {
-        if (Probe == null) AddChild(Probe = new ReflectionProbe { Layers = Layers.Scenery, CullMask = Layers.Scenery,
+        if (Probe == null) AddChild(Probe = new ReflectionProbe { Layers = Layers.Scenery | Layers.Lamps, CullMask = Layers.Scenery,
             UpdateMode = ReflectionProbe.UpdateModeEnum.Once, AmbientMode = ReflectionProbe.AmbientModeEnum.Environment, BoxProjection = true,
             BlendDistance = 0.01f }); // up to the walls: the mirror hangs there
         Probe.Interior = interior;

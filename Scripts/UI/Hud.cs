@@ -16,6 +16,8 @@ public partial class Hud : Control
     public DesignPanel Panel { get; private set; }
     public HangTool Hang { get; private set; }
     public Toasts Toasts { get; } = new();
+    /// <summary>The photo mode while it is open, otherwise null.</summary>
+    public PhotoMode Photo { get; private set; }
     /// <summary>The user wants another language. This interface has to be made again for that.</summary>
     public event Action<Language> LanguagePicked;
 
@@ -30,7 +32,13 @@ public partial class Hud : Control
     private Label _hintText;
     private readonly HangBrush _brush = new();
     private float _light = 0.36f, _turntable = 6;
-    private bool _busy;
+    private bool _busy, _wasShown;
+    // work that goes on when the interface is made again in another language: the one that is there at its end tells the result
+    private static Hud _latest;
+    private static bool _exports;
+    private Button _export;
+    private PhotoOptions _photo = new();
+    private ModelOptions _model = new();
 
     public Hud(Session session, Stage stage, OrbitCamera camera, Settings settings, bool keepsSettings)
     {
@@ -40,7 +48,9 @@ public partial class Hud : Control
 
     public override void _Ready()
     {
+        _latest = this;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        Session.Listen(this, replaced => { if (!replaced || Photo == null) return; _photo.Follow(Session.Design.Scene); Photo.Refresh(); });
         _shown.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(_shown);
         AddChild(Hang = new HangTool(Session, _stage, _camera, _brush));
@@ -80,7 +90,7 @@ public partial class Hud : Control
     /// <summary>Puts the bars around the free part of the window and tells the camera how much of it is covered.</summary>
     private void Arrange()
     {
-        float panel = Panel.IsOpen ? DesignPanel.OpenWidth : DesignPanel.ClosedWidth, left = panel + 2 * Edge;
+        float panel = Photo != null ? PhotoMode.PanelWidth : Panel.IsOpen ? DesignPanel.OpenWidth : DesignPanel.ClosedWidth, left = panel + 2 * Edge;
         Put(Panel, new(Edge, Edge), new(panel, Size.Y - 2 * Edge));
         var bar = _bar.Left.GetCombinedMinimumSize();
         Put(_bar.Left, new(left, Edge), bar);
@@ -117,19 +127,29 @@ public partial class Hud : Control
         if (input is not InputEventKey { Pressed: true } key || GetViewport().GuiGetFocusOwner() is LineEdit || Overlay.IsOpen) return;
         bool ctrl = key.CtrlPressed || key.MetaPressed;
         if (key.AltPressed || key.Echo && !(ctrl && key.Keycode is Key.Z or Key.Y)) return;
-        Action act = (ctrl, key.Keycode) switch
+        Action act = Photo != null ? (ctrl, key.Keycode) switch
+        {
+            (false, Key.P or Key.Enter or Key.KpEnter) => TakePhoto,
+            (false, Key.Home) => Photo.Reset,
+            (false, Key.F1) => ShowHelp,
+            (false, Key.F11) => FullScreen,
+            (false, Key.Escape) => ClosePhoto,
+            _ => null,
+        }
+        : (ctrl, key.Keycode) switch
         {
             (true, Key.Z) => key.ShiftPressed ? Session.Redo : Session.Undo,
             (true, Key.Y) => Session.Redo,
             (true, Key.S) => Save,
             (true, Key.O) => ShowOpen,
+            (true, Key.E) => ShowExport,
             (true, Key.C) => Copy,
             (true, Key.V) => Paste,
             (false, Key.Tab) => TogglePanel,
             (false, Key.H) => ToggleAll,
             (false, Key.L) => LightsOut,
             (false, Key.R) => Surprise,
-            (false, Key.P) => TakePhoto,
+            (false, Key.P) => key.ShiftPressed ? TakePhoto : OpenPhoto,
             (false, Key.Space) => Turntable,
             (false, Key.Home) => _camera.Reset,
             (false, Key.F1) => ShowHelp,
@@ -332,19 +352,90 @@ public partial class Hud : Control
         image.SavePng(DesignFiles.PictureOf(file));
     }
 
+    /// <summary>Opens the photo mode with what is on the screen.</summary>
+    public void OpenPhoto()
+    {
+        if (Photo != null) return;
+        Hang.Turn(false);
+        _photo.Begin(_camera, Session.Design.Scene);
+        _wasShown = _shown.Visible;
+        _shown.Hide();
+        AddChild(Photo = new PhotoMode(_stage, _camera, _photo, TakePhoto, ClosePhoto));
+        MoveChild(Photo, Toasts.GetIndex());
+        Arrange();
+    }
+
+    public void ClosePhoto()
+    {
+        if (Photo == null) return;
+        RemoveChild(Photo); Photo.QueueFree(); Photo = null;
+        _shown.Visible = _wasShown;
+        Arrange();
+    }
+
+    private static Hud Latest => IsInstanceValid(_latest) ? _latest : null;
+
+    /// <summary>Takes the picture prepared in the photo mode; without it, one of what is on the screen.</summary>
     public async void TakePhoto()
     {
         if (_busy) return;
         _busy = true;
         try
         {
-            using var image = await Photographer.Take(_stage, _camera, Photographer.PhotoSize(GetWindow().Size));
+            var options = Photo?.Options;
+            if (options == null) (options = new()).Begin(_camera, Session.Design.Scene);
+            using var image = await Photographer.Take(_stage, options, options.Pixels(GetWindow().Size));
             string path = Photographer.Save(image, Session.Design.Name);
-            if (!IsInstanceValid(this)) return; // the language was changed meanwhile
-            Toasts.Show(F("Saved in Pictures, {0}: {1}", Path.GetFileName(Photographer.Folder), Path.GetFileName(path)), "photo", T("Show", "file"), () => OS.ShellShowInFileManager(path));
+            Latest?.Toasts.Show(F("Saved in Pictures, {0}: {1}", Path.GetFileName(Photographer.Folder), Path.GetFileName(path)), "photo", T("Show", "file"), () => OS.ShellShowInFileManager(path));
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { if (IsInstanceValid(this)) Toasts.Show(F("No picture. {0}", DesignFiles.Reason(e)), "close", isProblem: true); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Latest?.Toasts.Show(F("No picture. {0}", DesignFiles.Reason(e)), "close", isProblem: true); }
         finally { _busy = false; }
+    }
+
+    /// <summary>Asks what the file of the 3D model should contain.</summary>
+    public void ShowExport()
+    {
+        var body = new VBoxContainer { CustomMinimumSize = new(Math.Max(Inspector.RowWidth, 400), 0) }.Gap(14);
+        var note = Skin.Label(T("A GLB file with all the colors, in real size. Blender, game engines and most 3D viewers open it."), 14, Skin.Muted);
+        note.AutowrapMode = TextServer.AutowrapMode.WordSmart; note.CustomMinimumSize = new(body.CustomMinimumSize.X, 0);
+        body.AddChild(note);
+        var options = new Inspector(typeof(ModelOptions));
+        options.Bind(_model);
+        body.AddChild(options);
+        _export = Skin.Button("", "model", Skin.Primary);
+        _export.CustomMinimumSize = new(0, 40);
+        _export.Pressed += () => { Overlay.CloseTop(); Export(); };
+        TellExport();
+        body.AddChild(_export);
+        Overlay.ShowDialog(Dialogs.Make(T("3D model"), body, () => Overlay.CloseTop()));
+    }
+
+    // one at a time: the button of a dialog says why it has to wait
+    private void TellExport()
+    {
+        if (!IsInstanceValid(_export)) return;
+        _export.Disabled = _exports;
+        _export.Text = _exports ? T("Making the 3D model…") : T("Export");
+    }
+
+    /// <summary>Saves the tree as a 3D model. One can go on designing meanwhile.</summary>
+    public async void Export()
+    {
+        if (_exports) return;
+        _exports = true;
+        var working = Toasts.Show(T("Making the 3D model…"), "model", stays: true);
+        try
+        {
+            var (path, size) = await ModelBuilder.Gather(_stage, _model).Save();
+            Latest?.Toasts.Show(F("Saved in Documents, {0}: {1} ({2} MB)", Path.GetFileName(ModelBuilder.Folder), Path.GetFileName(path), (size / 1e6).ToString("0.0", Culture)), "model", T("Show", "file"), () => OS.ShellShowInFileManager(path));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Latest?.Toasts.Show(F("No 3D model. {0}", DesignFiles.Reason(e)), "close", isProblem: true); }
+        finally
+        {
+            _exports = false;
+            if (IsInstanceValid(working)) working.QueueFree();
+            Latest?.TellExport();
+        }
     }
 
     public void ShowHelp() => Overlay.ShowDialog(Dialogs.Make(T("Mouse and keys"), Dialogs.Help(Size.X - 80), () => Overlay.CloseTop()));
@@ -385,17 +476,17 @@ public partial class Hud : Control
     }
 
     /// <summary>What the user is doing in the interface, to go on in one that was made again.</summary>
-    public sealed record Situation(DesignPanel.Section Section, bool IsOpen, int Scrolled, int[] Selected, bool Hangs, HangBrush Brush, float Light, float Turntable, bool Welcomes);
+    public sealed record Situation(DesignPanel.Section Section, bool IsOpen, int Scrolled, int[] Selected, bool Hangs, HangBrush Brush, float Light, float Turntable, PhotoOptions Photo, ModelOptions Model, bool Welcomes);
 
     private static readonly DesignPanel.Section[] Layered = [DesignPanel.Section.Ornaments, DesignPanel.Section.Lights, DesignPanel.Section.Garlands];
 
     public Settings Settings => _settings;
 
-    public Situation Place => new(Panel.Current, Panel.IsOpen, Panel.Scrolled, Layered.Select(s => Panel.LayersOf(s).Selected).ToArray(), Hang.On, _brush, _light, _turntable, IsInstanceValid(_welcome) && !_welcome.IsQueuedForDeletion());
+    public Situation Place => new(Panel.Current, Panel.IsOpen, Panel.Scrolled, Layered.Select(s => Panel.LayersOf(s).Selected).ToArray(), Hang.On, _brush, _light, _turntable, _photo, _model, IsInstanceValid(_welcome) && !_welcome.IsQueuedForDeletion());
 
     public async void GoTo(Situation place)
     {
-        (_light, _turntable) = (place.Light, place.Turntable);
+        (_light, _turntable, _photo, _model) = (place.Light, place.Turntable, place.Photo, place.Model);
         foreach (var property in typeof(HangBrush).GetProperties()) property.SetValue(_brush, property.GetValue(place.Brush));
         for (int i = 0; i < Layered.Length; i++) Panel.LayersOf(Layered[i]).Select(place.Selected[i]);
         Panel.Open(place.Section);

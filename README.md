@@ -23,6 +23,13 @@ from its source (see [Building](#building)).
 The interface speaks German, English, Spanish, French, Italian, Dutch, Polish, Brazilian Portuguese, Japanese and Simplified
 Chinese. It starts in the language of the computer (English if it is none of these); the globe in the toolbar changes it.
 
+**Photo** opens a mode for pictures: the shape and size of the picture, the camera (lens, tilt, position), effects (filters, exposure,
+colours, glow, blur, dark corners) and a transparent background, for using only the tree somewhere else. It shows the picture as it will be.
+
+**Export a 3D model** writes the tree with everything on it as a GLB file (glTF 2.0) in metres and with all its colours, for Blender, game
+engines and 3D viewers. There are three levels of detail, and the stand and the gifts can be left out. Effects of the lights and the
+place around the tree are not in it.
+
 **Presets** has 15 finished trees and a bare one to start from, **Surprise me** makes up a new one. Any design can be undone,
 saved, or copied as text (`Ctrl+C`) and pasted by someone else (`Ctrl+V`).
 
@@ -34,12 +41,14 @@ saved, or copied as text (`Ctrl+C`) and pasted by someone else (`Ctrl+V`).
 | Double-click an option's name, click its number | Reset it, type a value |
 | `R` | Surprise me |
 | `Ctrl+Z` / `Ctrl+Y`, `Ctrl+S` / `Ctrl+O` | Undo / redo, save / open |
+| `Ctrl+E` | Export a 3D model |
 | `Tab`, `H` | Open or close the panel, show only the tree |
 | `L`, `Space`, `Home` | Lights out, turn by itself, back to the front |
-| `P`, `F11`, `F1` | Save a picture, full screen, help |
+| `P`, `Shift+P` | Prepare a picture, save one of the current view at once |
+| `F11`, `F1` | Full screen, help |
 
 Designs are kept in `user://designs/` (on Windows under `%APPDATA%\Godot\app_userdata\Christmas Tree Designer\`), as JSON
-with a small picture; the design you were working on is there again at the next start. Pictures go to `Christmas trees` in the user's Pictures folder. If it runs slowly, lower the quality
+with a small picture; the design you were working on is there again at the next start. Pictures go to `Christmas trees` in the user's Pictures folder, 3D models to the folder of the same name in Documents. If it runs slowly, lower the quality
 in the toolbar.
 
 ## Code
@@ -50,7 +59,9 @@ Scripts/
               (branches, twigs, surface, places to hang things), Stage (rebuilds the parts whose section changed),
               MeshKit, OrbitCamera, Quality, Rng, Main, SessionWindow
   Tree/ Ornaments/ Lights/ Scenery/   the parts of the stage, each made from the design and the TreeShape
-  App/        Session (undo, redo), DesignFiles, Presets, RandomDesign, Photographer, Texts (languages), command line, SelfTest
+  App/        Session (undo, redo), DesignFiles, Presets, RandomDesign, Photographer, PhotoOptions, PhotoView, Texts (languages), command line, SelfTest
+  Model/      the 3D model: ModelBuilder turns the stage into plain triangles and pictures (it repeats what the shaders do, in C#),
+              Glb writes the file
   UI/         the interface; Inspector builds the rows of options from the attributes
 Shaders/
 Languages/    the translations, one JSON file for each language
@@ -103,8 +114,12 @@ focus or the mouse:
 
 ```
 python tools/run_in_background.py "<console exe>" --path . -- --preset=classic --screenshot=out.png
+python tools/run_in_background.py "<console exe>" --path . -- --preset=classic --photo=out.png --with=Transparent=true,Look=Warm
 python tools/run_in_background.py "<console exe>" --path . -- --previews       renders Previews/ (--previews=classic: one)
 ```
+
+`--model=out.glb --with=Detail=Light` exports a 3D model and needs no window (`--headless`). A change to a shader in `Shaders/` that alters
+colours or shapes belongs into `Scripts/Model/` too.
 
 Other arguments: `--design=file.json`, `--random=seed`, `--camera=yaw,pitch,zoom,target`, `--time=seconds`, `--ui`,
 `--tab=Lights`, `--dialog=presets`, `--quality=low`, `--language=ja`, `--size=1280x720`, `--window=offscreen`; all are listed in

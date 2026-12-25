@@ -7,6 +7,29 @@ namespace ChristmasTree;
 /// <summary>What a piece of a prop is made of: goes with its colour into the vertices, and room_prop.gdshader draws it. Wood has its grain along an axis.</summary>
 public enum Stuff { Paint = 1, WoodX, WoodY, WoodZ, Fabric, Metal, Lamp, Brick, Marble, Embers, Flame, Picture, Greenery, Snow, LitWindow, Plaster, Glaze, Earth, Mirror }
 
+/// <summary>The numbers of a MultiMesh, put together here and set all at once: only then can they be read back in a run without a screen.</summary>
+public sealed class Instances
+{
+    private readonly List<float> _data = new();
+
+    public Instances Add(Transform3D place)
+    {
+        for (int row = 0; row < 3; row++) { _data.Add(place.Basis.Column0[row]); _data.Add(place.Basis.Column1[row]); _data.Add(place.Basis.Column2[row]); _data.Add(place.Origin[row]); }
+        return this;
+    }
+
+    /// <summary>The colour or the custom data of the one added last.</summary>
+    public Instances With(Color numbers) { for (int i = 0; i < 4; i++) _data.Add(numbers[i]); return this; }
+
+    public void Fill(MultiMesh mesh)
+    {
+        int count = _data.Count / (12 + (mesh.UseColors ? 4 : 0) + (mesh.UseCustomData ? 4 : 0));
+        if (mesh.InstanceCount != count) mesh.InstanceCount = count;
+        if (count > 0) mesh.Buffer = _data.ToArray();
+        _data.Clear();
+    }
+}
+
 /// <summary>Pieces of furniture and buildings for <see cref="MeshKit"/>.</summary>
 public static class Carpentry
 {

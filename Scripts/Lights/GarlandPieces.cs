@@ -10,7 +10,7 @@ namespace ChristmasTree;
 public static class GarlandPieces
 {
     /// <summary>A short length (0.5) of tinsel: thin strips of foil that stand out all around, up to 0.5 far.</summary>
-    public static MeshKit Tinsel(int strips)
+    public static MeshKit Tinsel(int strips, float wide = 1)
     {
         var kit = new MeshKit();
         var rng = new Rng(17);
@@ -21,7 +21,7 @@ public static class GarlandPieces
             var out1 = TreeShape.Direction(angle); var side = out1.Cross(Vector3.Up);
             var way = (out1 + Vector3.Up * rng.Around(0.55f) + side * rng.Around(0.3f)).Normalized();
             var bend = Vector3.Up * rng.Around(0.10f) + side * rng.Around(0.10f);
-            float length = rng.Range(0.33f, 0.52f), width = 0.0085f, turn = rng.Range(0, Mathf.Pi);
+            float length = rng.Range(0.33f, 0.52f), width = 0.0085f * wide, turn = rng.Range(0, Mathf.Pi);
             Vector3 root = Vector3.Up * y, middle = root + way * length * 0.55f, tip = root + way * length + bend;
             var across = way.Cross(Mathf.Abs(way.Y) < 0.9f ? Vector3.Up : Vector3.Right).Normalized().Rotated(way, turn);
             var across2 = across.Rotated(way, rng.Around(1.2f));
@@ -46,19 +46,19 @@ public static class GarlandPieces
     }
 
     /// <summary>A burst kernel: lobes around a darker middle.</summary>
-    public static MeshKit Popcorn(int seed)
+    public static MeshKit Popcorn(int seed, int sides = 8, int rings = 5)
     {
         var kit = new MeshKit();
         var rng = new Rng(seed, 23);
         kit.Tint = new(0.86f, 0.62f, 0.30f);
-        kit.Ellipsoid(new(0, -0.05f, 0.02f), new(0.27f, 0.24f, 0.27f), 7, 5);
+        kit.Ellipsoid(new(0, -0.05f, 0.02f), new(0.27f, 0.24f, 0.27f), sides - 1, rings);
         for (int i = 0; i < 7; i++)
         {
             float y = 1 - 2 * (i + 0.5f) / 7, r = Mathf.Sqrt(1 - y * y);
             var way = (TreeShape.Direction(i * 2.39996f + rng.Around(0.4f)) * r + Vector3.Up * (y + rng.Around(0.2f))).Normalized();
             float shade = rng.Range(0.9f, 1f), size = rng.Range(0.17f, 0.25f);
             kit.Tint = new(shade, shade * rng.Range(0.96f, 1), shade * rng.Range(0.86f, 0.98f));
-            kit.Ellipsoid(way * rng.Range(0.22f, 0.32f), new(size * rng.Range(0.8f, 1.2f), size * rng.Range(0.8f, 1.2f), size), 8, 5);
+            kit.Ellipsoid(way * rng.Range(0.22f, 0.32f), new(size * rng.Range(0.8f, 1.2f), size * rng.Range(0.8f, 1.2f), size), sides, rings);
         }
         return kit;
     }
