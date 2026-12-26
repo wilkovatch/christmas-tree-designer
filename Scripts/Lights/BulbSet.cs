@@ -5,12 +5,12 @@ namespace ChristmasTree;
 
 /// <summary>
 /// The bulbs of one string and how bright each is right now. The state lives in <see cref="Buffer"/>, the MultiMesh's own
-/// layout: 12 numbers of transform, then the colour (linear) and the level of the light.
+/// layout: 12 numbers of transform, 4 of white (see <see cref="Instances.Many"/>), then the colour (linear) and the level of the light.
 /// </summary>
 public sealed class BulbSet
 {
-    public const int Stride = 16;
-    private const int Red = 12, Green = 13, Blue = 14, Level = 15;
+    public const int Stride = 20;
+    private const int White = 12, Red = 16, Green = 17, Blue = 18, Level = 19;
 
     public readonly int Count;
     public readonly float[] Buffer;
@@ -32,6 +32,7 @@ public sealed class BulbSet
     {
         Count = count; Buffer = new float[count * Stride];
         Position = new Vector3[count]; Height = new float[count]; Order = new float[count]; ColorIndex = new int[count];
+        for (int i = 0; i < count; i++) Array.Fill(Buffer, 1, i * Stride + White, 4);
         _phase = new float[count]; _rate = new float[count];
         for (int i = 0; i < count; i++) { _phase[i] = rng.Value; _rate[i] = rng.Value; }
         _palette = Array.ConvertAll(options.Colors.ToArray(), c => { var l = c.SrgbToLinear(); return new Vector3(l.R, l.G, l.B); });

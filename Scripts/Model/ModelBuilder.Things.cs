@@ -17,7 +17,7 @@ public sealed partial class ModelBuilder
         foreach (var (node, type, finish) in ornaments.Batches)
         {
             if (!models.TryGetValue(type, out var found)) { var model = OrnamentModel.Build(type, By(0.4f, 0.7f, 1f)); models[type] = found = (Read(model.Mesh), model); }
-            var copies = CopiesOf(node, node.Transform); var (form, own) = found;
+            var copies = CopiesOf(node, node.Transform).ConvertAll(c => c with { Data = OrnamentInstances.Unpack(c.Data) }); var (form, own) = found;
             var few = Few(copies.Select(c => c.Data.X));
             for (int i = 0; i < copies.Count; i++) copies[i] = copies[i] with { Data = copies[i].Data with { X = few[copies[i].Data.X] } };
             _work.Add(() =>
@@ -64,11 +64,11 @@ public sealed partial class ModelBuilder
         foreach (var child in topper.GetChildren())
         {
             if (child is not MultiMeshInstance3D node) continue;
-            var form = Read(node.Multimesh.Mesh); var copy = CopiesOf(node, node.Transform)[0];
+            var form = Read(node.Multimesh.Mesh); var copy = CopiesOf(node, node.Transform)[0]; var data = OrnamentInstances.Unpack(copy.Data);
             // read now: the design can be edited while the model is made
             var (middle, finish, glow) = (Vector3.Up * TopperModel.Middle(options.Type), options.Finish, options.Glow);
             _work.Add(() => _nodes.Add(new("Topper", Dress("Topper", form, OrnamentModel.Mappings.Ball, middle, 0.5f, finish,
-                Unpack(copy.Data.X), Unpack(copy.Data.Y), Pattern.Plain, 0, glow), copy.Place, null)));
+                Unpack(data.X), Unpack(data.Y), Pattern.Plain, 0, glow), copy.Place, null)));
         }
     }
 

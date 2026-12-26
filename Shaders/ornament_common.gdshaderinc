@@ -20,9 +20,13 @@ varying vec3 v_world;
 
 vec3 to_linear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
 
-vec3 unpack(float packed)
+vec3 unpack(uint rgb) { return to_linear(vec3(uvec3(rgb >> 16u, rgb >> 8u, rgb) & uvec3(255u)) / 255.0); }
+
+// the 15 bits in a number, see OrnamentInstances
+uint bits(float number)
 {
-	return to_linear(vec3(floor(packed / 65536.0), floor(mod(packed, 65536.0) / 256.0), mod(packed, 256.0)) / 255.0);
+	uint half_bits = packHalf2x16(vec2(number, 0.0)) & 65535u;
+	return ((half_bits & 32767u) - 1024u) | ((half_bits >> 15u) << 14u);
 }
 
 float hash1(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
@@ -196,10 +200,11 @@ float highlight(vec3 n, vec3 v, vec3 l, float roughness)
 
 void vertex()
 {
-	v_main = unpack(INSTANCE_CUSTOM.x);
-	v_second = unpack(INSTANCE_CUSTOM.y);
-	v_pattern = int(INSTANCE_CUSTOM.z + 0.5);
-	v_seed = INSTANCE_CUSTOM.w;
+	uint a = bits(INSTANCE_CUSTOM.x), b = bits(INSTANCE_CUSTOM.y), c = bits(INSTANCE_CUSTOM.z), d = bits(INSTANCE_CUSTOM.w);
+	v_main = unpack((a << 9u) | (b & 511u));
+	v_second = unpack(((b >> 9u) << 18u) | (c << 3u) | (d & 7u));
+	v_pattern = int((d >> 3u) & 7u);
+	v_seed = float(d >> 6u) / 512.0;
 	v_scale = length(MODEL_MATRIX[1].xyz);
 	v_p = VERTEX;
 	v_n = NORMAL;

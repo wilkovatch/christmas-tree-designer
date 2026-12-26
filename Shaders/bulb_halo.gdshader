@@ -27,7 +27,12 @@ void vertex() {
 void fragment() {
 	float d = length(UV * 2.0 - 1.0);
 	float f = max(1.0 - d, 0.0);
+	vec3 light = glow * (f * f * f + 0.6 * exp(-d * d * 24.0) * f);
 	// light covers nothing: in a picture with a transparent background it must not count as opaque
 	ALPHA = 0.004;
-	ALBEDO = glow * (f * f * f + 0.6 * exp(-d * d * 24.0) * f) / 0.004;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	ALBEDO = light; // the OpenGL renderer adds it whatever ALPHA is
+#else
+	ALBEDO = light / 0.004;
+#endif
 }

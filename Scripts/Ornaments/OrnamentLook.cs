@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 
@@ -38,16 +39,24 @@ public sealed class OrnamentInstances
     public void Add(Transform3D place, Color main, Color second, Pattern pattern, float seed)
     {
         for (int row = 0; row < 3; row++) { _data.Add(place.Basis.Column0[row]); _data.Add(place.Basis.Column1[row]); _data.Add(place.Basis.Column2[row]); _data.Add(place.Origin[row]); }
-        _data.Add(Pack(main)); _data.Add(Pack(second)); _data.Add((int)pattern); _data.Add(seed);
+        // the OpenGL renderer keeps only 16 bits of each number: 15 go into each, see unpack in ornament_common.gdshaderinc
+        int a = Rgb(main), b = Rgb(second);
+        _data.Add(Pack(a >> 9)); _data.Add(Pack(a & 511 | b >> 18 << 9)); _data.Add(Pack(b >> 3 & 32767));
+        _data.Add(Pack(b & 7 | (int)pattern << 3 | Math.Clamp((int)(seed * 512), 0, 511) << 6));
     }
 
-    // 24 bits are exact in a float
-    private static float Pack(Color color) => color.R8 * 65536 + color.G8 * 256 + color.B8;
-
-    public MultiMesh ToMultiMesh(Mesh mesh)
+    /// <summary>The main and the second colour (24 bits each), the pattern and the random number from the custom data of an instance.</summary>
+    public static Vector4 Unpack(Vector4 data)
     {
-        var multi = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = mesh, InstanceCount = Count };
-        if (Count > 0) multi.Buffer = _data.ToArray();
-        return multi;
+        int a = Bits(data.X), b = Bits(data.Y), c = Bits(data.Z), d = Bits(data.W);
+        return new(a << 9 | b & 511, b >> 9 << 18 | c << 3 | d & 7, d >> 3 & 7, (d >> 6) / 512f);
     }
+
+    private static int Rgb(Color color) => color.R8 << 16 | color.G8 << 8 | color.B8;
+
+    // 14 bits and the sign, as a half precision float that is neither tiny nor infinite
+    private static float Pack(int bits) => (float)BitConverter.UInt16BitsToHalf((ushort)((bits & 16383) + 1024 | bits >> 14 << 15));
+    private static int Bits(float number) { int half = BitConverter.HalfToUInt16Bits((Half)number); return (half & 32767) - 1024 | half >> 15 << 14; }
+
+    public MultiMesh ToMultiMesh(Mesh mesh) => Instances.Many(mesh, _data.ToArray());
 }

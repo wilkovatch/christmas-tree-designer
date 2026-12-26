@@ -256,7 +256,7 @@ public partial class LightStrings : StagePart
         if (!shape.Wax.IsEmpty) shape.Wax.ToMesh(new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/bulb_wax.gdshader") }, mesh);
         if (options.Brightness > 0) _halo.ToMesh(Material("bulb_halo", shape), mesh);
 
-        var multi = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = mesh, InstanceCount = bulbs.Count };
+        var multi = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = mesh, InstanceCount = bulbs.Count };
         multi.Buffer = bulbs.Buffer;
         var bounds = new Aabb(bulbs.Position[0], Vector3.Zero);
         foreach (var p in bulbs.Position) bounds = bounds.Expand(p);

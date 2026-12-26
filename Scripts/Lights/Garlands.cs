@@ -186,8 +186,7 @@ public partial class Garlands : StagePart
         }
         if (count == 0) return;
         Array.Resize(ref buffer, count * stride);
-        var multi = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = mesh, InstanceCount = count };
-        multi.Buffer = buffer;
+        var multi = Instances.Many(mesh, buffer);
         multi.CustomAabb = new Aabb(low, high - low).Grow(reach);
         var node = new MultiMeshInstance3D { Multimesh = multi, MaterialOverride = material };
         // the 3D model has simpler pieces

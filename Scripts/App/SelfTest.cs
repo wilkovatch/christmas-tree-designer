@@ -39,6 +39,7 @@ public sealed partial class SelfTest
             Test("designs survive JSON", JsonRoundTrips);
             Test("bad designs are repaired or refused", HostileInput);
             Test("tree shapes", Shapes);
+            Test("ornaments in 16 bits", OrnamentData);
             Test("undo", UndoRedo);
             Test("files", Files);
             Test("numbers typed", TypedNumbers);
@@ -96,6 +97,28 @@ public sealed partial class SelfTest
     }
 
     private async Task Frames(int count = 2) { for (int i = 0; i < count; i++) await _main.ToSignal(_main.GetTree(), SceneTree.SignalName.ProcessFrame); }
+
+    // --- what the shaders read ---
+
+    // the OpenGL renderer keeps the data of an instance in half precision and gives meshes wrong colours when the instances have none
+    private void OrnamentData()
+    {
+        var rng = new Rng(5);
+        for (int i = 0; i < 3000; i++)
+        {
+            Color main = Color.Color8((byte)rng.Index(256), (byte)rng.Index(256), (byte)rng.Index(256)), second = i == 0 ? Colors.Black : i == 1 ? Colors.White : Color.Color8((byte)rng.Index(256), (byte)rng.Index(256), (byte)rng.Index(256));
+            if (i < 2) main = second;
+            var pattern = (Pattern)(i % Enum.GetValues<Pattern>().Length); float seed = i == 1 ? 1 : rng.Value;
+            var one = new OrnamentInstances();
+            one.Add(Transform3D.Identity, main, second, pattern, seed);
+            using var many = one.ToMultiMesh(null);
+            var data = many.Buffer;
+            Check(many.UseColors && data.Length == 20 && data[12..16].All(x => x == 1), "the instances have no white colours");
+            Check(data[16..].All(x => (float)(Half)x == x && Math.Abs(x) is >= 1 / 16384f and < 65504), $"{main} {second} {pattern} does not fit into 16 bits");
+            var read = OrnamentInstances.Unpack(new(data[16], data[17], data[18], data[19]));
+            Check((int)read.X == main.ToRgba32() >> 8 && (int)read.Y == second.ToRgba32() >> 8 && (int)read.Z == (int)pattern && Math.Abs(read.W - seed) < 0.002f, $"{main} {second} {pattern} {seed} comes back as {read}");
+        }
+    }
 
     // --- speed ---
 

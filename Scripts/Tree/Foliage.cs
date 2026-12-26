@@ -288,8 +288,8 @@ public partial class Foliage : StagePart
 
     private MultiMeshInstance3D AddMany(Mesh mesh, float[] buffer, Material material, Aabb box, GeometryInstance3D.ShadowCastingSetting shadow)
     {
-        var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = mesh, InstanceCount = buffer.Length / 16, CustomAabb = box };
-        many.Buffer = buffer;
+        var many = Instances.Many(mesh, buffer);
+        many.CustomAabb = box;
         var node = new MultiMeshInstance3D { Multimesh = many, MaterialOverride = material, CastShadow = shadow };
         AddChild(node);
         many.Dispose();

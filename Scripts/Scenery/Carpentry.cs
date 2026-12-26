@@ -28,6 +28,25 @@ public sealed class Instances
         if (count > 0) mesh.Buffer = _data.ToArray();
         _data.Clear();
     }
+
+    /// <summary>
+    /// A MultiMesh from 16 numbers for each instance: the transform and the custom data. It gets white colours too: without them the
+    /// OpenGL renderer multiplies the colours of the mesh by numbers that mean something else.
+    /// </summary>
+    public static MultiMesh Many(Mesh mesh, float[] numbers)
+    {
+        int count = numbers.Length / 16;
+        var buffer = new float[count * 20];
+        for (int i = 0; i < count; i++)
+        {
+            Array.Copy(numbers, i * 16, buffer, i * 20, 12);
+            Array.Fill(buffer, 1, i * 20 + 12, 4);
+            Array.Copy(numbers, i * 16 + 12, buffer, i * 20 + 16, 4);
+        }
+        var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = mesh, InstanceCount = count };
+        if (count > 0) many.Buffer = buffer;
+        return many;
+    }
 }
 
 /// <summary>Pieces of furniture and buildings for <see cref="MeshKit"/>.</summary>
