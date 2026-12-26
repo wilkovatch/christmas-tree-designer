@@ -67,7 +67,7 @@ public partial class Foliage : StagePart
     private ShaderMaterial Material(string name)
     {
         if (!_materials.TryGetValue(name, out var material))
-            _materials[name] = material = new ShaderMaterial { Shader = GD.Load<Shader>($"res://Shaders/foliage_{name}.gdshader") };
+            _materials[name] = material = ShaderKit.Material("foliage_" + name);
         return material;
     }
 

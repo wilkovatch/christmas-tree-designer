@@ -1,4 +1,7 @@
 shader_type spatial;
+#ifdef LITE
+render_mode diffuse_lambert, specular_disabled;
+#endif
 // Furniture and other props. The vertex colour is the sRGB colour, its alpha the kind of material (Finishes.cs) in twentieths.
 #include "res://Shaders/room_common.gdshaderinc"
 
@@ -162,4 +165,7 @@ void fragment()
 			break;
 	}
 	ALBEDO = c;
+#ifdef LITE
+	METALLIC *= 0.3; // lamps are not mirrored
+#endif
 }

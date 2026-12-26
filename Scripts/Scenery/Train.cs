@@ -33,7 +33,7 @@ public partial class Train : Node3D
 
     public override void _Ready()
     {
-        _prop = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/room_prop.gdshader") };
+        _prop = ShaderKit.Material("room_prop");
         AddChild(_track = new MeshInstance3D { Name = "Track", MaterialOverride = _prop });
         for (int i = 0; i < 5; i++) AddChild(_vehicles[i] = new MeshInstance3D { Name = new[] { "Engine", "Tender", "Presents", "Logs", "Caboose" }[i], MaterialOverride = _prop });
         var rod = new MeshKit().Use(Stuff.Metal, "d8d4cc");
@@ -50,7 +50,7 @@ public partial class Train : Node3D
         AddChild(new MultiMeshInstance3D
         {
             Name = "Smoke", Multimesh = _smoke, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = new Aabb(new Vector3(-4, 0, -4), new Vector3(8, 3, 8)),
-            MaterialOverride = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/base_smoke.gdshader") },
+            MaterialOverride = ShaderKit.Material("base_smoke"),
         });
         Array.Fill(_puffs, new Vector4(0, -5, 0, 100));
     }

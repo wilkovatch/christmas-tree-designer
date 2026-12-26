@@ -28,7 +28,7 @@ public abstract partial class Place : Node3D
     {
         if (_ambient == null)
         {
-            _ambient = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/sky_ambient.gdshader") };
+            _ambient = ShaderKit.Material("sky_ambient");
             environment.Sky = new Sky { SkyMaterial = _ambient, RadianceSize = Sky.RadianceSizeEnum.Size32, ProcessMode = Sky.ProcessModeEnum.Quality };
             environment.AmbientLightSource = Godot.Environment.AmbientSource.Sky;
             environment.AmbientLightSkyContribution = 1;
@@ -54,6 +54,7 @@ public abstract partial class Place : Node3D
         Probe.Position = center + Vector3.Up * (_nudge ? 0.0005f : 0);
         Probe.OriginOffset = at - center;
         Probe.MaxDistance = 300;
+        Probe.Visible = !Quality.IsLite;
     }
 
     /// <summary>Lets something disappear when the camera passes a vertical plane, given by a horizontal direction and a distance from the tree.</summary>

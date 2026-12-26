@@ -3,6 +3,11 @@ shader_type spatial;
 render_mode unshaded, cull_front, shadows_disabled, fog_disabled, depth_draw_never;
 #include "res://Shaders/room_common.gdshaderinc"
 
+#ifdef LITE
+const float CURTAINS = 1.0;
+#else
+const float CURTAINS = 2.0;
+#endif
 uniform vec3 horizon = vec3(0.05, 0.09, 0.17);
 uniform vec3 zenith = vec3(0.005, 0.01, 0.03);
 uniform vec3 moon_way = vec3(-0.7, 0.4, -0.5);
@@ -42,7 +47,7 @@ void fragment()
 	float north = smoothstep(0.35, -0.55, d.z);
 	if (north > 0.0 && aurora > 0.0)
 	{
-		for (float i = 0.0; i < 2.0; i++)
+		for (float i = 0.0; i < CURTAINS; i++)
 		{
 			float turn = atan(d.x, -d.z), t = TIME * 0.035;
 			float line = 0.20 + 0.10 * i + 0.09 * sin(turn * 2.3 + t * 3.0 + i * 2.0) + 0.05 * sin(turn * 5.7 - t * 5.0 + i) + 0.05 * noise2(vec2(turn * 4.0 + t, i));

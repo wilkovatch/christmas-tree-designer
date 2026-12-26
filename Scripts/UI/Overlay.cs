@@ -60,9 +60,10 @@ public partial class Overlay : Control
         blocker.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         blocker.GuiInput += input =>
         {
-            if (input is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right }) return;
+            if (input is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right } button) return;
             blocker.AcceptEvent();
-            CloseTop();
+            // the second press of a double click on the button that opened it
+            if (!button.DoubleClick) CloseTop();
         };
         AddChild(blocker);
         AddChild(pane);

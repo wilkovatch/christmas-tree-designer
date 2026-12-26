@@ -6,8 +6,8 @@ namespace ChristmasTree;
 /// <summary>A photographer's studio: a seamless round backdrop with three lamps.</summary>
 public partial class Studio : Place
 {
-    private readonly ShaderMaterial _backdrop = new() { Shader = GD.Load<Shader>("res://Shaders/room_studio.gdshader") },
-        _softBox = new() { Shader = GD.Load<Shader>("res://Shaders/room_softbox.gdshader") };
+    private readonly ShaderMaterial _backdrop = ShaderKit.Material("room_studio"),
+        _softBox = ShaderKit.Material("room_softbox");
     // the backdrop has a layer of its own: the lamps for the tree leave it alone
     private const uint BackdropLayer = 4;
     private Node3D _lamps;
@@ -36,7 +36,7 @@ public partial class Studio : Place
             AddChild(panel);
         }
         AddChild(_lamps = new Node3D { Name = "Lamps" });
-        _lamps.AddChild(_key = new DirectionalLight3D { ShadowEnabled = true, LightColor = new Color(1, 0.96f, 0.90f), LightAngularDistance = 0.9f,
+        _lamps.AddChild(_key = new DirectionalLight3D { ShadowEnabled = true, LightColor = new Color(1, 0.96f, 0.90f), LightAngularDistance = Quality.SoftLamps ? 0.9f : 0,
             ShadowBias = 0.04f, ShadowNormalBias = 2, ShadowBlur = 1.5f, DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal, DirectionalShadowMaxDistance = 22 });
         _lamps.AddChild(_fill = new SpotLight3D { LightCullMask = ~BackdropLayer, SpotRange = 16, SpotAngle = 40, SpotAttenuation = 0.4f,
             LightColor = new Color(0.86f, 0.92f, 1), LightSpecular = 0.4f });
@@ -59,7 +59,7 @@ public partial class Studio : Place
         Color white = new(1, 1, 1), low = new(0.012f, 0.012f, 0.014f);
         SetAmbient(environment, low + white * 0.42f * bright, low + (white * 0.6f + wall) * 0.22f * bright, low + wall * 0.35f * bright);
         environment.BackgroundColor = Colors.Black;
-        environment.SsrEnabled = Quality.Level != Quality.Levels.Low;
+        environment.SsrEnabled = Quality.Level > Quality.Levels.Low;
         environment.SsrMaxSteps = 48; environment.SsrFadeIn = 0.1f; environment.SsrFadeOut = 2; environment.SsrDepthTolerance = 0.12f;
         _snow.Set(scene.Snowfall, new Color(0.10f, 0.10f, 0.11f).Lerp(new Color(0.95f, 0.95f, 0.97f), Mathf.Sqrt(light)));
         PlaceProbe(new Vector3(0, Mathf.Clamp(middle, 0.5f, 2), 0), new Vector3(32, 20, 32), new Vector3(0, 9.9f, 0), true);

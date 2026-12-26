@@ -23,9 +23,9 @@ public partial class BaseItems : StagePart
 
     public override void _Ready()
     {
-        _prop = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/room_prop.gdshader") };
-        _cloth = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/base_skirt.gdshader") };
-        _snow = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/snow_ground.gdshader") };
+        _prop = ShaderKit.Material("room_prop");
+        _cloth = ShaderKit.Material("base_skirt");
+        _snow = ShaderKit.Material("snow_ground");
         AddChild(_stand = new MeshInstance3D { Name = "Stand", MaterialOverride = _prop });
         AddChild(_skirt = new MeshInstance3D { Name = "Skirt", MaterialOverride = _cloth });
         AddChild(_gifts = new Gifts { Name = "Gifts" });

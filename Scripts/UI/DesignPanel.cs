@@ -99,6 +99,8 @@ public partial class DesignPanel : Glass
         _hangButton = Skin.Button(T("Hang by hand"), "hang", null, T("Put single ornaments where you want them"));
         _hangButton.ToggleMode = true; _hangButton.Alignment = HorizontalAlignment.Left; _hangButton.CustomMinimumSize = new(0, 38);
         _hangButton.Toggled += on => _hang.Turn(on);
+        // a double-click would turn it on and off again
+        _hangButton.GuiInput += input => { if (input is InputEventMouseButton { DoubleClick: true }) _hangButton.AcceptEvent(); };
         hanging.AddChild(_hangButton);
         _hangOptions = new VBoxContainer().Gap(8);
         _brush = new Inspector(typeof(HangBrush)) { ColorsInUse = () => DesignRules.ColorsOf(_session.Design) };
@@ -161,6 +163,14 @@ public partial class DesignPanel : Glass
         Refresh();
     }
 
+    public Button TabOf(Section section) => _tabs[section];
+    public Button HangButton => _hangButton;
+    /// <summary>Whether something is not scrolled away; it does not have to be one of the options.</summary>
+    public bool Shows(Control control) => PartOf(control).Size.Y >= Math.Min(control.GetGlobalRect().Size.Y, _scroll.GetGlobalRect().Size.Y * 0.8f) - 1;
+    /// <summary>The part of something that is not scrolled away: a long list has more than fits.</summary>
+    public Rect2 PartOf(Control control) => _scroll.IsAncestorOf(control) ? control.GetGlobalRect().Intersection(_scroll.GetGlobalRect()) : control.GetGlobalRect();
+    /// <summary>Scrolls to something among the options.</summary>
+    public void Reveal(Control control) { if (_scroll.IsAncestorOf(control) && !Shows(control)) _scroll.EnsureControlVisible(control); }
     public LayerSection LayersOf(Section section) => _layers.GetValueOrDefault(section);
     public Inspector InspectorOf(Section section) => _inspectors.TryGetValue(section, out var inspector) ? inspector : _layers[section].Inspector;
 

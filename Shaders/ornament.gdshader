@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_back;
 
-#include "ornament_common.gdshaderinc"
+#include "res://Shaders/ornament_common.gdshaderinc"
 
 varying vec3 v_reflection;
 varying float v_grain;
@@ -90,9 +90,11 @@ void light()
 	vec3 f0 = mix(vec3(0.04), ALBEDO, METALLIC), h = normalize(VIEW + LIGHT);
 	float cosine = max(dot(VIEW, h), 0.0);
 	vec3 shine = fresnel(f0, cosine) * highlight(NORMAL, VIEW, LIGHT, ROUGHNESS);
+#ifndef LITE
 	// the clear coat of the lacquer, and the single flakes that happen to face the light
 	if (finish == 0) shine += 0.05 * highlight(NORMAL, VIEW, LIGHT, 0.07);
 	if (v_grain > 0.5) shine += (ALBEDO + 0.25) * pow(max(dot(NORMAL, h), 0.0), 180.0) * 9.0;
+#endif
 	SPECULAR_LIGHT += shine * LIGHT_COLOR * near * SPECULAR_AMOUNT;
 	// the surroundings are lit by the same lights, so what is mirrored brightens with them
 	SPECULAR_LIGHT += v_reflection * received * (0.35 + 0.35 * dot(NORMAL, LIGHT));

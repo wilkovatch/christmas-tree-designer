@@ -89,6 +89,8 @@ void fragment()
 	METALLIC = gold ? ink * 0.7 : 0.0;
 	ROUGHNESS = mix(0.42, 0.30, info.y) + 0.12 * noise3(at * 40.0);
 	SPECULAR = 0.45;
+#ifndef LITE
 	// the paper is not quite flat, and creased at the edges
 	NORMAL = bump(NORMAL, VERTEX, (noise3(at * 26.0 + info.y * 50.0) * 0.0016 + noise3(at * 70.0) * 0.0005) * clamp(1.0 - w * 150.0, 0.0, 1.0));
+#endif
 }

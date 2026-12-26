@@ -44,7 +44,7 @@ public partial class BulbGlow : Node3D
         if (_used == 0) return;
 
         // the fewer lamps, the farther each must reach; all together they light the surface equally however many there are
-        float range = Mathf.Clamp(2.1f * Mathf.Sqrt(area / _used), 0.25f, 1.2f) + 0.1f;
+        float range = Mathf.Clamp(Quality.BulbReach * Mathf.Sqrt(area / _used), 0.25f, 1.2f) + 0.1f;
         float crowd = Mathf.Pow(Math.Max(strength, 1), -0.35f); // eyes get used to a very bright tree
         for (int s = 0; s < sets.Length; s++) _energy[s] = Strength * crowd * strengths[s] * Math.Max(areas[s], 0.05f) / (range * Math.Max(sets[s].Count, 1));
         Cluster(bulbs, strengths);

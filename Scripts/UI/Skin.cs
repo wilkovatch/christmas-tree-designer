@@ -224,7 +224,7 @@ public partial class Glass : PanelContainer
     public Glass(float padding = 12, float radius = 16, float opacity = 0.8f)
     {
         AddThemeStyleboxOverride("panel", Skin.Box(Colors.Transparent, 0, padding, padding));
-        _shader ??= GD.Load<Shader>("res://Shaders/ui_glass.gdshader");
+        _shader ??= ShaderKit.Load("ui_glass");
         Material = _material = new ShaderMaterial { Shader = _shader };
         _material.SetShaderParameter("margin", Margin); _material.SetShaderParameter("radius", radius);
         _material.SetShaderParameter("tint", new Color(0.063f, 0.072f, 0.085f, opacity));

@@ -16,6 +16,11 @@ public partial class Hud : Control
     public DesignPanel Panel { get; private set; }
     public HangTool Hang { get; private set; }
     public Toasts Toasts { get; } = new();
+    /// <summary>The tutorials: the first steps, and the lessons about the options.</summary>
+    public Tour Tour { get; private set; }
+    public Toolbar Bar => _bar;
+    /// <summary>The part of the window beside the panel and under the bars.</summary>
+    public Rect2 Free { get; private set; }
     /// <summary>The photo mode while it is open, otherwise null.</summary>
     public PhotoMode Photo { get; private set; }
     /// <summary>The user wants another language. This interface has to be made again for that.</summary>
@@ -33,7 +38,7 @@ public partial class Hud : Control
     private Glass _slow;
     private readonly HangBrush _brush = new();
     private float _light = 0.36f, _turntable = 6;
-    private bool _busy, _wasShown;
+    private bool _busy, _wasShown, _slowLater;
     // work that goes on when the interface is made again in another language: the one that is there at its end tells the result
     private static Hud _latest;
     private static bool _exports;
@@ -63,9 +68,12 @@ public partial class Hud : Control
         _hintText.HorizontalAlignment = HorizontalAlignment.Center;
         _shown.AddChild(_hint);
         AddChild(Toasts);
+        AddChild(Tour = new Tour(this, Session, _camera));
         AddChild(Overlay);
 
-        Hang.Switched += () => { _hint.Visible = Hang.On; Arrange(); };
+        Hang.Switched += Arrange;
+        Tour.Changed += Arrange;
+        Tour.Ended += () => { Arrange(); if (_slowLater) SaySlow(); };
         Hang.Said += text => Toasts.Show(text, "hang", isProblem: true);
         Panel.Toggled += () => { Arrange(); Keep(); };
         Session.Listen(this, _ => Remember());
@@ -99,12 +107,22 @@ public partial class Hud : Control
         // under the other bar where the window is too narrow for both
         float rightX = Size.X - Edge - right.X;
         Put(_bar.Right, new(rightX, rightX < left + bar.X + 8 ? 2 * Edge + bar.Y : Edge), right);
+        // the tour says itself what to do
+        _hint.Visible = Hang.On && !Tour.IsRunning;
         string[] hints = [T("Click to hang"), T("Drag an ornament to move it"), T("Right-click to take it off"), F("{0} when done", Keys("Esc"))];
         const string between = "    ·    ";
         string line = string.Join(between, hints);
         _hintText.Text = Skin.WidthOf(line) + 60 < Size.X - left ? $"  {line}  " : $"{hints[0]}{between}{hints[1]}\n{hints[2]}{between}{hints[3]}";
         var hint = _hint.GetCombinedMinimumSize();
         Put(_hint, new(left + (Size.X - left - hint.X) / 2, Size.Y - Edge - hint.Y), hint);
+        float top = Photo != null ? Edge : Math.Max(_bar.Left.GetRect().End.Y, _bar.Right.GetRect().End.Y) + 14;
+        if (IsInstanceValid(_welcome))
+        {
+            var welcome = _welcome.GetCombinedMinimumSize();
+            Put(_welcome, new(Math.Clamp(_bar.Help.GetGlobalRect().GetCenter().X - welcome.X / 2, left, Math.Max(Size.X - Edge - welcome.X, left)), top - 6), welcome);
+            // one thing at a time
+            _welcome.Visible = !IsInstanceValid(_slow);
+        }
         if (IsInstanceValid(_slow))
         {
             // under the button it is about
@@ -112,7 +130,9 @@ public partial class Hud : Control
             Put(_slow, new(Math.Min(middle - slow.X / 2, Size.X - Edge - slow.X), _bar.Right.Position.Y + right.Y + 8), slow);
         }
         float bottom = _hint.Visible ? hint.Y + 2 * Edge : Edge + 8;
+        bottom = Math.Max(bottom, Tour.Room);
         Put(Toasts, new(left, Size.Y - bottom - 260), new(Size.X - left - Edge, 260));
+        Free = new(left, top, Size.X - Edge - left, Size.Y - Edge - top);
         _camera.Covered = _shown.Visible ? (panel + Edge) / Math.Max(Size.X, 1) : 0;
 
         static void Put(Control control, Vector2 at, Vector2 size) { control.Position = at; control.Size = size; }
@@ -134,6 +154,7 @@ public partial class Hud : Control
         if (input is not InputEventKey { Pressed: true } key || GetViewport().GuiGetFocusOwner() is LineEdit || Overlay.IsOpen) return;
         bool ctrl = key.CtrlPressed || key.MetaPressed;
         if (key.AltPressed || key.Echo && !(ctrl && key.Keycode is Key.Z or Key.Y)) return;
+        if (key.Keycode == Key.Escape && Tour.IsShown) { if (Tour.State.Lesson != null && Hang.On) Hang.Turn(false); else Tour.Stop(); GetViewport().SetInputAsHandled(); return; }
         Action act = Photo != null ? (ctrl, key.Keycode) switch
         {
             (false, Key.P or Key.Enter or Key.KpEnter) => TakePhoto,
@@ -214,6 +235,7 @@ public partial class Hud : Control
     /// <summary>Loads a design from text, or says why not and changes nothing.</summary>
     public bool Accept(string text, bool pasted)
     {
+        Tour.StopDemo(); // nothing was pressed in the window
         bool ok = DesignFiles.TryParse(text, out var design, out string problem);
         if (ok) { Session.Load(design); Toasts.Show(pasted ? F("Pasted: {0}", design.Name) : F("Opened: {0}", design.Name)); }
         else Toasts.Show(pasted ? F("Nothing pasted. {0}", problem) : F("Not opened. {0}", problem), "close", isProblem: true);
@@ -393,7 +415,7 @@ public partial class Hud : Control
             if (options == null) (options = new()).Begin(_camera, Session.Design.Scene);
             using var image = await Photographer.Take(_stage, options, options.Pixels(GetWindow().Size));
             string path = Photographer.Save(image, Session.Design.Name);
-            Latest?.Toasts.Show(F("Saved in Pictures, {0}: {1}", Path.GetFileName(Photographer.Folder), Path.GetFileName(path)), "photo", T("Show", "file"), () => OS.ShellShowInFileManager(path));
+            if (Latest is { } hud && !hud.Tour.Took(path)) hud.Toasts.Show(F("Saved in Pictures, {0}: {1}", Path.GetFileName(Photographer.Folder), Path.GetFileName(path)), "photo", T("Show", "file"), () => OS.ShellShowInFileManager(path));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Latest?.Toasts.Show(F("No picture. {0}", DesignFiles.Reason(e)), "close", isProblem: true); }
         finally { _busy = false; }
@@ -445,21 +467,127 @@ public partial class Hud : Control
         }
     }
 
-    public void ShowHelp() => Overlay.ShowDialog(Dialogs.Make(T("Mouse and keys"), Dialogs.Help(Size.X - 80), () => Overlay.CloseTop()));
+    /// <summary>What the mouse and the keys do, and the way to the tutorials.</summary>
+    public void ShowHelp()
+    {
+        var tutorials = Skin.Button(T("Tutorials"), "hang", Skin.Primary);
+        tutorials.CustomMinimumSize = new(0, 36); tutorials.Pressed += ShowTutorials;
+        Overlay.ShowDialog(Dialogs.Make(T("Help"), Dialogs.Help(Size.X - 80), () => Overlay.CloseTop(), extra: tutorials));
+    }
+
+    /// <summary>Lets the user choose between the first steps and the lessons about the options.</summary>
+    public void ShowTutorials()
+    {
+        Overlay.CloseAll();
+        const float width = 420;
+        var body = new VBoxContainer { CustomMinimumSize = new(width, 0) }.Gap(14);
+        var first = Skin.Button(T("First steps"), "hang", Skin.Primary);
+        first.CustomMinimumSize = new(0, 42); first.Pressed += StartTour;
+        body.AddChild(first);
+        body.AddChild(Skin.Heading(T("What the options do")));
+        var grid = new GridContainer { Columns = 4 };
+        grid.AddThemeConstantOverride("h_separation", 6); grid.AddThemeConstantOverride("v_separation", 6);
+        float room = (width - 3 * 6) / 4;
+        foreach (var section in Enum.GetValues<DesignPanel.Section>())
+        {
+            var lesson = Skin.Button(Skin.InLines(T(section), room - 12, 13), section.ToString().ToLowerInvariant(), Skin.Rail);
+            lesson.AddThemeFontSizeOverride("font_size", 13);
+            lesson.CustomMinimumSize = new(room, 72); lesson.IconAlignment = HorizontalAlignment.Center; lesson.VerticalIconAlignment = VerticalAlignment.Top;
+            lesson.Pressed += () => StartLesson(section);
+            grid.AddChild(lesson);
+        }
+        body.AddChild(grid);
+        Overlay.ShowDialog(Dialogs.Make(T("Tutorials"), body, () => Overlay.CloseTop()));
+    }
+
+    /// <summary>Starts the tour from the beginning, whatever is open.</summary>
+    public void StartTour() { MakeRoom(); Tour.Begin(); Arrange(); }
+
+    /// <summary>Starts the lesson about the options of a section.</summary>
+    public void StartLesson(DesignPanel.Section section) { MakeRoom(); Tour.BeginLesson(section); Arrange(); }
+
+    private void MakeRoom()
+    {
+        if (Tour.IsRunning) Tour.StopDemo();
+        SeenTour();
+        Overlay.CloseAll();
+        ClosePhoto();
+        if (!_shown.Visible) ToggleAll();
+        Hang.Turn(false);
+        if (IsInstanceValid(_slow)) _slow.QueueFree();
+    }
+
+    /// <summary>Saves a design that was not saved, for <see cref="Tour"/>.</summary>
+    public void KeepCopy(string json)
+    {
+        if (!_keeps) return;
+        try { DesignFiles.SaveCopy(json); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { GD.Print(e.Message); }
+    }
+
+    /// <summary>The hint at the tutorial is not needed any more.</summary>
+    public void SeenTour()
+    {
+        if (IsInstanceValid(_welcome)) _welcome.QueueFree();
+        if (_settings.SeenTour) return;
+        _settings.SeenTour = true; Keep();
+    }
+
+    /// <summary>The first times, points to the tutorial, until it was started or the hint was closed.</summary>
+    public void Welcome() { if (!_settings.SeenTour) SayWelcome(); }
+
+    public void SayWelcome()
+    {
+        if (IsInstanceValid(_welcome) || Tour.IsRunning) return;
+        _welcome = new Glass(8, 12, 0.92f) { Modulate = new(1, 1, 1, 0) };
+        var row = new HBoxContainer().Gap(6);
+        var start = Skin.Button(Skin.InLines(T("New here? Click here for a short tutorial."), 260), "hang", Skin.Ghost);
+        start.AddThemeColorOverride("font_color", Skin.GoldBright); start.AddThemeColorOverride("icon_normal_color", Skin.Gold);
+        start.Pressed += StartTour;
+        row.AddChild(start);
+        var close = Skin.IconButton("close", T("Close"), 28);
+        close.SizeFlagsVertical = SizeFlags.ShrinkCenter; close.Pressed += SeenTour;
+        row.AddChild(close);
+        _welcome.AddChild(row);
+        _welcome.MinimumSizeChanged += Arrange;
+        _shown.AddChild(_welcome);
+        Arrange();
+        _welcome.CreateTween().TweenProperty(_welcome, "modulate:a", 1f, 0.5);
+    }
+    private Glass _welcome;
+
+    /// <summary>The user has chosen a picture quality.</summary>
+    public event Action QualityPicked;
 
     public void ShowQuality()
     {
+        _slowLater = false;
         if (IsInstanceValid(_slow)) _slow.QueueFree();
         var list = new VBoxContainer { CustomMinimumSize = new(250, 0) }.Gap(1);
-        foreach (var (level, about) in new[] { (Quality.Levels.Low, T("Low: fast on any computer")), (Quality.Levels.Medium, T("Medium")), (Quality.Levels.High, T("High: every needle and light")) })
+        var best = AutoQuality.Choose(_settings);
+        foreach (var (level, about) in new (Quality.Levels?, string)[] { (null, F("Automatic: {0}", NameOf(best))), (Quality.Levels.UltraLow, T("Ultra low: the fastest")), (Quality.Levels.Low, T("Low: fast on most laptops")),
+            (Quality.Levels.Medium, T("Medium")), (Quality.Levels.High, T("High: every needle and light")) })
         {
             var item = Skin.Button(about, null, Skin.Item);
-            item.Alignment = HorizontalAlignment.Left; item.CustomMinimumSize = new(0, 30); item.ToggleMode = true; item.SetPressedNoSignal(level == Quality.Level);
-            item.Pressed += () => { Overlay.CloseTop(); Quality.Set(level); Keep(); };
+            item.Alignment = HorizontalAlignment.Left; item.CustomMinimumSize = new(0, 30); item.ToggleMode = true; item.SetPressedNoSignal(level == _settings.PickedQuality);
+            item.Pressed += () => { Overlay.CloseTop(); _settings.PickedQuality = level; Quality.Set(level ?? best); Keep(); QualityPicked?.Invoke(); };
             list.AddChild(item);
         }
         Overlay.ShowPopover(_bar.Quality, list, 6);
     }
+
+    private static string NameOf(Quality.Levels level) => level switch { Quality.Levels.UltraLow => T("Ultra low"), Quality.Levels.Low => T("Low"), Quality.Levels.Medium => T("Medium"), _ => T("High") };
+
+    /// <summary>Tells that the quality chosen automatically was too much for this computer, and is lower now.</summary>
+    public void SayLowered()
+    {
+        Keep();
+        // beginners have enough to read
+        if (Tour.IsRunning) return;
+        if (IsInstanceValid(_lowered)) _lowered.QueueFree(); // two steps in a row
+        _lowered = Toasts.Show(F("The picture was choppy, so its quality is now: {0}", NameOf(Quality.Level)), "quality", T("Change"), ShowQuality);
+    }
+    private Control _lowered;
 
     /// <summary>Whether the tree is only being looked at: nothing is open, changed or saved that takes time of its own.</summary>
     public bool IsIdle => _shown.Visible && !Overlay.IsOpen && !Session.IsDragging && !_busy && !_exports;
@@ -468,6 +596,8 @@ public partial class Hud : Control
     public void SaySlow()
     {
         if (IsInstanceValid(_slow)) return;
+        // one thing at a time
+        if (_slowLater = Tour.IsRunning) return;
         _slow = new Glass(10, 12, 0.9f) { MouseDefaultCursorShape = CursorShape.PointingHand, Modulate = new(1, 1, 1, 0) };
         var text = Skin.Label(Skin.InLines(T("Looks choppy? Choose a lower picture quality here."), 240));
         text.HorizontalAlignment = HorizontalAlignment.Center;
@@ -475,6 +605,7 @@ public partial class Hud : Control
         _slow.GuiInput += input => { if (input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) ShowQuality(); };
         _bar.Quality.AddThemeColorOverride("icon_normal_color", Skin.Gold);
         _slow.TreeExiting += () => _bar.Quality.RemoveThemeColorOverride("icon_normal_color");
+        _slow.TreeExited += () => { if (IsInstanceValid(_welcome) && IsInsideTree()) Callable.From(Arrange).CallDeferred(); };
         _slow.MinimumSizeChanged += Arrange;
         _shown.AddChild(_slow);
         Arrange();
@@ -508,13 +639,13 @@ public partial class Hud : Control
     }
 
     /// <summary>What the user is doing in the interface, to go on in one that was made again.</summary>
-    public sealed record Situation(DesignPanel.Section Section, bool IsOpen, int Scrolled, int[] Selected, bool Hangs, HangBrush Brush, float Light, float Turntable, PhotoOptions Photo, ModelOptions Model, bool Welcomes, bool IsSlow);
+    public sealed record Situation(DesignPanel.Section Section, bool IsOpen, int Scrolled, int[] Selected, bool Hangs, HangBrush Brush, float Light, float Turntable, PhotoOptions Photo, ModelOptions Model, TourState Tour, bool Welcomes, bool IsSlow);
 
     private static readonly DesignPanel.Section[] Layered = [DesignPanel.Section.Ornaments, DesignPanel.Section.Lights, DesignPanel.Section.Garlands];
 
     public Settings Settings => _settings;
 
-    public Situation Place => new(Panel.Current, Panel.IsOpen, Panel.Scrolled, Layered.Select(s => Panel.LayersOf(s).Selected).ToArray(), Hang.On, _brush, _light, _turntable, _photo, _model, IsInstanceValid(_welcome) && !_welcome.IsQueuedForDeletion(), IsInstanceValid(_slow) && !_slow.IsQueuedForDeletion());
+    public Situation Place => new(Panel.Current, Panel.IsOpen, Panel.Scrolled, Layered.Select(s => Panel.LayersOf(s).Selected).ToArray(), Hang.On, _brush, _light, _turntable, _photo, _model, Tour.State, IsInstanceValid(_welcome) && !_welcome.IsQueuedForDeletion(), _slowLater || IsInstanceValid(_slow) && !_slow.IsQueuedForDeletion());
 
     public async void GoTo(Situation place)
     {
@@ -528,25 +659,14 @@ public partial class Hud : Control
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         if (!IsInstanceValid(this)) return;
         Panel.ScrollTo(place.Scrolled);
+        if (place.Tour != null) { Tour.Begin(place.Tour); Arrange(); }
         if (place.Welcomes) SayWelcome();
         if (place.IsSlow) SaySlow();
     }
 
-    /// <summary>The first time, says what the mouse does.</summary>
-    public void Welcome()
-    {
-        if (_settings.SeenHint) return;
-        SayWelcome();
-        _settings.SeenHint = true;
-        Keep();
-    }
-
-    private Control _welcome;
-    private void SayWelcome() => _welcome = Toasts.Show(F("Drag to turn the tree, wheel to come closer. {0} shows all the keys.", "F1"), "help", T("Got it"), () => { });
-
     private void Keep()
     {
-        _settings.PanelOpen = Panel.IsOpen; _settings.Quality = Quality.Level;
+        _settings.PanelOpen = Panel.IsOpen;
         if (_keeps) DesignFiles.SaveSettings(_settings);
     }
 }

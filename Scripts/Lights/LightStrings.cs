@@ -73,7 +73,7 @@ public partial class LightStrings : StagePart
             HangBulbs(options, bulbs, paths, lit, shape, size, wire, rng);
             if (options.Wire)
             {
-                var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/wire.gdshader") };
+                var material = ShaderKit.Material("wire");
                 material.SetShaderParameter("color", options.WireColor);
                 material.SetShaderParameter("radius", wire);
                 var node = new MeshInstance3D { Mesh = Thread.Mesh(paths, wire, material), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
@@ -253,7 +253,7 @@ public partial class LightStrings : StagePart
         shape.Socket.ToMesh(options.Bulb == BulbType.Candle
             ? new StandardMaterial3D { AlbedoColor = new Color("c79a4b"), Metallic = 0.8f, Roughness = 0.35f }
             : new StandardMaterial3D { AlbedoColor = options.WireColor, Roughness = 0.45f }, mesh);
-        if (!shape.Wax.IsEmpty) shape.Wax.ToMesh(new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/bulb_wax.gdshader") }, mesh);
+        if (!shape.Wax.IsEmpty) shape.Wax.ToMesh(ShaderKit.Material("bulb_wax"), mesh);
         if (options.Brightness > 0) _halo.ToMesh(Material("bulb_halo", shape), mesh);
 
         var multi = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = mesh, InstanceCount = bulbs.Count };
@@ -277,7 +277,7 @@ public partial class LightStrings : StagePart
 
     private static ShaderMaterial Material(string shader, BulbShape shape)
     {
-        var material = new ShaderMaterial { Shader = GD.Load<Shader>($"res://Shaders/{shader}.gdshader") };
+        var material = ShaderKit.Material(shader);
         material.SetShaderParameter("center", shape.Center);
         material.SetShaderParameter("extent", shape.Extent);
         return material;

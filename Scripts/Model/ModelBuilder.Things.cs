@@ -262,7 +262,7 @@ public sealed partial class ModelBuilder
     private MeshKit Lighter(Node3D node)
     {
         string piece = node.GetMeta("piece", "").AsString();
-        if (piece == "tinsel") return By(GarlandPieces.Tinsel(20, 2.6f), GarlandPieces.Tinsel(48, 1.5f), null);
+        if (piece == "tinsel") return By(GarlandPieces.Tinsel(20, 2.6f), GarlandPieces.Tinsel(48, 1.5f), GarlandPieces.Tinsel(110));
         if (piece.StartsWith("bead")) return GarlandPieces.Bead(0.5f, By(6, 8, 14));
         if (piece.StartsWith("popcorn")) return By(GarlandPieces.Popcorn(piece[^1] - '0', 5, 3), GarlandPieces.Popcorn(piece[^1] - '0', 6, 4), null);
         return null;

@@ -6,7 +6,7 @@ namespace ChristmasTree;
 public partial class Snowfall : MultiMeshInstance3D
 {
     private const int Most = 9000;
-    private readonly ShaderMaterial _material = new() { Shader = GD.Load<Shader>("res://Shaders/snowfall.gdshader") };
+    private readonly ShaderMaterial _material = ShaderKit.Material("snowfall");
 
     public override void _Ready()
     {

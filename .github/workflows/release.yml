@@ -103,7 +103,9 @@ jobs:
           for platform in windows:win-x64 linux:linux-x64; do
             runtime=$(ls -d ~/.nuget/packages/microsoft.netcore.app.runtime."${platform#*:}"/*/ | sort -V | tail -n 1)
             "$GODOT" --headless --path . --script res://tools/notices.gd -- "$PWD/build/Third-party notices.txt" "${runtime}LICENSE.TXT" "${runtime}THIRD-PARTY-NOTICES.TXT"
-            zip -j "build/${platform%:*}/christmas-tree-designer.zip" License.txt "build/Third-party notices.txt"
+            # and so is the starter for the compatibility mode
+            chmod +x tools/release/linux/*.sh
+            zip -j "build/${platform%:*}/christmas-tree-designer.zip" License.txt "build/Third-party notices.txt" tools/release/"${platform%:*}"/*
           done
           mv build/windows/christmas-tree-designer.zip "dist/christmas-tree-designer-$VERSION-$HASH-windows.zip"
           mv build/linux/christmas-tree-designer.zip "dist/christmas-tree-designer-$VERSION-$HASH-linux.zip"
@@ -124,8 +126,8 @@ jobs:
             done
           }
           failed=0
-          check "dist/christmas-tree-designer-$VERSION-$HASH-windows.zip" christmas-tree-designer.exe
-          check "dist/christmas-tree-designer-$VERSION-$HASH-linux.zip" christmas-tree-designer
+          check "dist/christmas-tree-designer-$VERSION-$HASH-windows.zip" christmas-tree-designer.exe "Start in compatibility mode.bat"
+          check "dist/christmas-tree-designer-$VERSION-$HASH-linux.zip" christmas-tree-designer start-in-compatibility-mode.sh
           exit $failed
 
       - name: Write the changelog

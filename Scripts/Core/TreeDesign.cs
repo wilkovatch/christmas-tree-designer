@@ -179,7 +179,7 @@ public sealed class SceneOptions
     [Option("Room light", 0, 1, 0.02, Unit = "%", Tip = "Turn it down to see the tree's own lights")] public float Light { get; set; } = 0.35f;
     [Option("Wall color")] [ShowIf(nameof(Setting), SettingType.Forest, Not = true)] public Color BackdropColor { get; set; } = new("5d6f63");
     [Option("Fireplace")] [ShowIf(nameof(Setting), SettingType.Room)] public bool Fireplace { get; set; } = true;
-    [Option("Snowfall", 0, 1, 0.05, Unit = "%", Tip = "Outside the window when indoors")] public float Snowfall { get; set; } = 0.4f;
+    [Option("Snowfall", 0, 1, 0.05, Unit = "%", Tip = "In the living room it falls outside the window")] public float Snowfall { get; set; } = 0.4f;
     [Option("Light glow", 0, 2, 0.05, Unit = "%", Group = "Camera", Tip = "The halo around bright lights")] public float Bloom { get; set; } = 0.8f;
     [Option("Exposure", 0.4, 2, 0.05, Unit = "×")] public float Exposure { get; set; } = 1f;
     [Option("Background blur", 0, 1, 0.05, Unit = "%")] public float Blur { get; set; } = 0f;

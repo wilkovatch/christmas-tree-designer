@@ -60,13 +60,20 @@ vec3 glitter(vec4 which, vec3 to_eye) {
 }
 
 void light() {
-	float facing = dot(NORMAL, LIGHT);
-	vec3 lit = LIGHT_COLOR * ATTENUATION;
-	DIFFUSE_LIGHT += lit / PI * (clamp((facing + v_wrap) / ((1.0 + v_wrap) * (1.0 + v_wrap)), 0.0, 1.0) + v_through * clamp(-facing, 0.0, 1.0));
-	vec3 way = normalize(LIGHT + VIEW);
-	float a = max(ROUGHNESS * ROUGHNESS, 0.02), a2 = a * a, n = clamp(dot(NORMAL, way), 0.0, 1.0), h = clamp(dot(LIGHT, way), 0.0, 1.0);
-	float d = n * n * (a2 - 1.0) + 1.0;
-	vec3 f0 = mix(vec3(0.04 * v_shine), ALBEDO, METALLIC);
-	SPECULAR_LIGHT += lit * clamp(facing, 0.0, 1.0) * f0 * a2 / (PI * d * d) / (4.0 * max(h * h, 0.1) * (ROUGHNESS + 0.5));
-	if (v_glitter.w > 0.0) SPECULAR_LIGHT += lit * flash(v_glitter, (INV_VIEW_MATRIX * vec4(way, 0.0)).xyz) * 5.0;
+	// most lamps nearby do not reach this spot: hundreds of bulbs are around, so nothing is worked out that would come to nothing
+	if (ATTENUATION > 0.0) {
+		float facing = dot(NORMAL, LIGHT);
+		vec3 lit = LIGHT_COLOR * ATTENUATION;
+		DIFFUSE_LIGHT += lit / PI * (clamp((facing + v_wrap) / ((1.0 + v_wrap) * (1.0 + v_wrap)), 0.0, 1.0) + v_through * clamp(-facing, 0.0, 1.0));
+#ifndef LITE
+		if (facing > 0.0 || v_glitter.w > 0.0) {
+			vec3 way = normalize(LIGHT + VIEW);
+			float a = max(ROUGHNESS * ROUGHNESS, 0.02), a2 = a * a, n = clamp(dot(NORMAL, way), 0.0, 1.0), h = clamp(dot(LIGHT, way), 0.0, 1.0);
+			float d = n * n * (a2 - 1.0) + 1.0;
+			vec3 f0 = mix(vec3(0.04 * v_shine), ALBEDO, METALLIC);
+			SPECULAR_LIGHT += lit * clamp(facing, 0.0, 1.0) * f0 * a2 / (PI * d * d) / (4.0 * max(h * h, 0.1) * (ROUGHNESS + 0.5));
+			if (v_glitter.w > 0.0) SPECULAR_LIGHT += lit * flash(v_glitter, (INV_VIEW_MATRIX * vec4(way, 0.0)).xyz) * 5.0;
+		}
+#endif
+	}
 }

@@ -83,6 +83,8 @@ public static class Automation
                 hud.Toasts.Show(F("Saved in Pictures, {0}: {1}", "Christmas trees", main.Session.Design.Name + " 2026-12-24 18.00.00.png"), "photo", T("Show", "file"), () => { });
                 break;
             case "quality": hud.ShowQuality(); break;
+            case "welcome": hud.SayWelcome(); break;
+            case "tutorials": hud.ShowTutorials(); break;
             case "slow": hud.SaySlow(); break;
             case "language": hud.ShowLanguages(); break;
             case "model": hud.ShowExport(); break;
@@ -93,6 +95,18 @@ public static class Automation
                 hud.Photo.View.Camera.Snap();
                 break;
         }
+        if (Enum.TryParse<DesignPanel.Section>(line.Get("tour"), true, out var lesson))
+        {
+            hud.StartLesson(lesson);
+            for (int i = 1; i < line.Number("step", 1); i++) hud.Tour.Turn(1);
+            if (line.Has("show")) hud.Tour.Demonstrate();
+            return;
+        }
+        if (!Enum.TryParse<TourStep>(line.Get("tour"), true, out var step)) return;
+        hud.Tour.Begin();
+        // there has to be something to go back from
+        if (step == TourStep.Back) main.Session.Load(RandomDesign.Make(1));
+        hud.Tour.Enter(step);
     }
 
     private static T Row<T>(Hud hud) where T : OptionRow
@@ -113,6 +127,36 @@ public static class Automation
             Write(image, path);
             GD.Print("saved " + path);
         }
+    }
+
+    /// <summary>
+    /// Tells how long presets take to draw, at every picture quality or only at that of --quality: the time of a whole frame and
+    /// what the graphics processor needs of it. Run it with --disable-vsync, and with --gpu-index for another processor.
+    /// </summary>
+    public static async Task MeasureSpeed(Main main, CommandLine line)
+    {
+        var presets = line.Get("speed") == "" ? Presets.All : line.Get("speed").Split(',').Select(name => Presets.Find(name) ?? throw new ArgumentException($"No preset \"{name}\"")).ToArray();
+        var levels = line.Has("quality") ? [Quality.Level] : Enum.GetValues<Quality.Levels>();
+        var view = main.GetViewport().GetViewportRid();
+        double seconds = line.Number("time", 1.5);
+        RenderingServer.ViewportSetMeasureRenderTime(view, true);
+        GD.Print($"{RenderingServer.GetVideoAdapterName()}, {RenderingServer.GetVideoAdapterType()}, {RenderingServer.GetCurrentRenderingMethod()}, {main.GetWindow().Size}, chosen automatically: {AutoQuality.Choose(new Settings())}");
+        foreach (var preset in presets)
+            foreach (var level in levels)
+            {
+                Quality.Set(level);
+                main.Session.Load(preset.Design());
+                main.Camera.Snap();
+                await Wait(main, 1);
+                ulong start = Time.GetTicksUsec(); int frames = 0; double graphics = 0;
+                while (Time.GetTicksUsec() - start < seconds * 1e6 || frames < 5)
+                {
+                    await main.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    frames++; graphics += RenderingServer.ViewportGetMeasuredRenderTimeGpu(view);
+                }
+                double each = (Time.GetTicksUsec() - start) / 1e3 / frames;
+                GD.Print(FormattableString.Invariant($"{preset.Name,-16} {level,-8} {each,7:0.0} ms  {1000 / each,6:0.0} fps  graphics {graphics / frames,7:0.0} ms  primitives {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame),9}  draw calls {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame),4}"));
+            }
     }
 
     private static async Task Wait(Node node, double seconds) => await node.ToSignal(node.GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);

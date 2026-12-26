@@ -1,4 +1,4 @@
-// Noise and small helpers shared by the shaders of the scenery.
+// Noise and small helpers shared by the shaders of the scenery. With LITE defined (see ShaderKit) every shader is a simpler one.
 
 float hash11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float hash21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -12,6 +12,14 @@ float noise2(vec2 p)
 	return mix(mix(hash21(i), hash21(i + vec2(1, 0)), f.x), mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), f.x), f.y);
 }
 
+#ifdef LITE
+// only waves, for a fifth of the work
+float noise3(vec3 p)
+{
+	vec3 s = sin(p * vec3(2.3, 2.7, 2.5) + p.yzx * vec3(1.3, -1.7, 1.1));
+	return 0.5 + 0.25 * (s.x * s.y + s.z);
+}
+#else
 float noise3(vec3 p)
 {
 	vec3 i = floor(p), f = fract(p);
@@ -19,6 +27,7 @@ float noise3(vec3 p)
 	return mix(mix(mix(hash31(i), hash31(i + vec3(1, 0, 0)), f.x), mix(hash31(i + vec3(0, 1, 0)), hash31(i + vec3(1, 1, 0)), f.x), f.y),
 		mix(mix(hash31(i + vec3(0, 0, 1)), hash31(i + vec3(1, 0, 1)), f.x), mix(hash31(i + vec3(0, 1, 1)), hash31(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
+#endif
 
 float fbm2(vec2 p) { return 0.53 * noise2(p) + 0.27 * noise2(p * 2.03 + 7.1) + 0.13 * noise2(p * 4.1 + 3.7) + 0.07 * noise2(p * 8.3 + 1.9); }
 

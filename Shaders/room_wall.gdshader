@@ -1,4 +1,7 @@
 shader_type spatial;
+#ifdef LITE
+render_mode diffuse_lambert, specular_disabled;
+#endif
 // Papered walls above, painted panelling below. UV2 is not used: the paper follows the wall's own metres.
 #include "res://Shaders/room_common.gdshaderinc"
 

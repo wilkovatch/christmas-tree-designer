@@ -168,6 +168,7 @@ vec3 surroundings(vec3 d, float blur, out vec3 small_lights)
 		c += pane * window * 0.12 / (0.12 + blur * blur);
 	}
 	small_lights = vec3(0.0);
+#ifndef LITE
 	// small warm lights scattered around the room, some near and large, most far and small
 	if (place != 2)
 	{
@@ -181,6 +182,7 @@ vec3 surroundings(vec3 d, float blur, out vec3 small_lights)
 			small_lights += bulbs * exp(-dot(p, p) / (size * size)) * step(0.6, h) * smoothstep(0.75, 0.6, abs(up)) * 0.0009 / (0.0009 + blur * blur * 0.35) * (place == 1 ? 0.6 : 1.0);
 		}
 	}
+#endif
 	return c;
 }
 

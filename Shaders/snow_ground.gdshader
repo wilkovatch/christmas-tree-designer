@@ -1,4 +1,7 @@
 shader_type spatial;
+#ifdef LITE
+render_mode diffuse_lambert, specular_disabled;
+#endif
 // Snow by moonlight: soft drifts, a cold glow in the shadows and grains that flash as the camera moves.
 #include "res://Shaders/room_common.gdshaderinc"
 
@@ -12,16 +15,19 @@ float drift(vec2 p, float close) { return 0.034 * noise2(p * 0.9) + 0.012 * nois
 
 void fragment()
 {
+#ifndef LITE
 	float away = length(VERTEX), e = 0.012 + away * 0.002;
 	float close = 1.0 - smoothstep(1.5, 8.0, away);
 	float h = drift(at.xz, close);
 	vec2 slope = vec2(drift(at.xz + vec2(e, 0), close) - h, drift(at.xz + vec2(0, e), close) - h) / e;
 	vec3 normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0)).xyz + vec3(-slope.x, 0, -slope.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(normal, 0)).xyz);
+#endif
 	ALBEDO = snow * (0.90 + 0.10 * noise2(at.xz * 2.3));
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.35;
 	BACKLIGHT = vec3(0.10, 0.14, 0.22);
+#ifndef LITE
 	// sparkles: a few grains are mirrors, each for its own direction of view
 	vec3 view = (INV_VIEW_MATRIX * vec4(VIEW, 0)).xyz;
 	float light = 0.0;
@@ -34,4 +40,5 @@ void fragment()
 		light += step(0.93, turn) * flash * smoothstep(0.22, 0.05, length(f)) * share;
 	}
 	EMISSION = vec3(0.75, 0.85, 1.0) * light * 2.2 * glitter;
+#endif
 }

@@ -28,7 +28,7 @@ public partial class Room : Place
     private float _time, _paneTop;
     private string _size;
 
-    private static ShaderMaterial Load(string name) => new() { Shader = GD.Load<Shader>($"res://Shaders/{name}.gdshader") };
+    private static ShaderMaterial Load(string name) => ShaderKit.Material(name);
 
     public override void _Ready()
     {
@@ -79,13 +79,13 @@ public partial class Room : Place
             Furniture.Painting(kit, 1.87f, 1.62f, 0.34f, 0.42f, "a58a78");
         }));
 
-        AddChild(_key = new SpotLight3D { LightCullMask = ~CeilingLayer, ShadowEnabled = true, LightSize = 0.22f, ShadowBias = 0.03f, ShadowNormalBias = 1.2f,
+        AddChild(_key = new SpotLight3D { LightCullMask = ~CeilingLayer, ShadowEnabled = true, LightSize = Quality.SoftLamps ? 0.22f : 0, ShadowBias = 0.03f, ShadowNormalBias = 1.2f,
             ShadowBlur = 1.6f, SpotAngle = 62, SpotAngleAttenuation = 0.9f, SpotAttenuation = 0.9f, SpotRange = 14, LightColor = new Color(1, 0.86f, 0.70f), LightSpecular = 0.5f });
         AddChild(_fill = new OmniLight3D { OmniRange = 9, OmniAttenuation = 0.8f, LightColor = new Color(1, 0.88f, 0.74f), LightSpecular = 0 });
         // the projector needs a shadow; nothing casts one
         AddChild(_moon = new SpotLight3D { ShadowEnabled = true, ShadowCasterMask = 1u << 19, SpotAngle = 14, SpotAttenuation = 0.1f, SpotRange = 14,
             LightColor = new Color(0.55f, 0.70f, 1), LightProjector = PaneShadow(), LightSpecular = 0.5f });
-        AddChild(_fire = new SpotLight3D { ShadowEnabled = true, LightSize = 0.12f, ShadowBias = 0.03f, ShadowNormalBias = 1.2f, ShadowBlur = 1.5f, SpotAngle = 78,
+        AddChild(_fire = new SpotLight3D { ShadowEnabled = !Quality.IsLite, LightSize = Quality.SoftLamps ? 0.12f : 0, ShadowBias = 0.03f, ShadowNormalBias = 1.2f, ShadowBlur = 1.5f, SpotAngle = 78,
             SpotAngleAttenuation = 0.6f, SpotAttenuation = 0.55f, SpotRange = 7.5f, LightColor = new Color(1, 0.47f, 0.16f), LightSpecular = 0.25f });
         AddChild(_embers = new OmniLight3D { OmniRange = 1.3f, OmniAttenuation = 1.2f, LightColor = new Color(1, 0.40f, 0.10f) });
         AddChild(_lamp = new OmniLight3D { OmniRange = 4.2f, OmniAttenuation = 1.5f, LightColor = new Color(1, 0.74f, 0.45f), LightSpecular = 0.3f });
@@ -275,6 +275,10 @@ public partial class Room : Place
         float flicker = 0.84f + 0.10f * Mathf.Sin(_time * 7.3f + 2 * Mathf.Sin(_time * 3.1f)) + 0.07f * Mathf.Sin(_time * 13.7f) + 0.09f * Mathf.Sin(_time * 1.7f + Mathf.Sin(_time * 0.6f) * 3);
         _fire.LightEnergy = 1.9f * flicker;
         _embers.LightEnergy = 0.7f * flicker;
-        _fire.LookAtFromPosition(_firePlace + new Vector3(0.018f * Mathf.Sin(_time * 5.1f), 0.015f * Mathf.Sin(_time * 6.7f), 0), _firePlace + new Vector3(0.55f, -0.02f, 1.6f), Vector3.Up);
+        // its shadows sway with it; while it stays where it is, they are not drawn again for every frame
+        if (Quality.SoftLamps || !_fire.Position.IsEqualApprox(_firePlace)) SwayFire(Quality.SoftLamps ? 1 : 0);
     }
+
+    private void SwayFire(float amount) =>
+        _fire.LookAtFromPosition(_firePlace + amount * new Vector3(0.018f * Mathf.Sin(_time * 5.1f), 0.015f * Mathf.Sin(_time * 6.7f), 0), _firePlace + new Vector3(0.55f, -0.02f, 1.6f), Vector3.Up);
 }

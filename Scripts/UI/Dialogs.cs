@@ -10,16 +10,17 @@ namespace ChristmasTree;
 /// <summary>What the dialogs look like: a pane of glass with a title, a close button and a body.</summary>
 public static class Dialogs
 {
-    public static Glass Make(string title, Control body, Action close, string subtitle = null)
+    public static Glass Make(string title, Control body, Action close, string subtitle = null, Control extra = null)
     {
         var pane = new Glass(22, 18, 0.9f);
         var rows = new VBoxContainer().Gap(16);
         pane.AddChild(rows);
-        var top = new HBoxContainer();
+        var top = new HBoxContainer().Gap(14);
         var titles = new VBoxContainer().Gap(0).Fill();
         titles.AddChild(Skin.Label(title, 24, Skin.GoldBright, Skin.Serif));
         if (subtitle != null) titles.AddChild(Skin.Label(subtitle, 13, Skin.Muted));
         top.AddChild(titles);
+        if (extra != null) { extra.SizeFlagsVertical = Control.SizeFlags.ShrinkBegin; top.AddChild(extra); }
         var button = Skin.IconButton("close", Tip(T("Close"), "Esc"));
         button.SizeFlagsVertical = Control.SizeFlags.ShrinkBegin;
         button.Pressed += close;

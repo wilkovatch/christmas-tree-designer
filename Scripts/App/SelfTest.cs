@@ -45,12 +45,20 @@ public sealed partial class SelfTest
             Test("numbers typed", TypedNumbers);
             await TestAsync("inspector", EveryOption);
             await TestAsync("mouse and keys", MouseAndKeys);
+            Test("quality chosen automatically", ChosenQuality);
+            await TestAsync("simple shaders", SimpleShaders);
             await TestAsync("slow computers", SlowComputers);
             await TestAsync("layers", LayerLists);
             await TestAsync("hanging by hand", HangingByHand);
             await TestAsync("reported bugs", ReportedBugs);
             await TestAsync("photo mode", PhotoModeWorks);
+            await TestAsync("tour", TourWorks);
+            await TestAsync("lessons, decorated tree", () => Lesson(() => EveryLesson(Decorated())));
+            await TestAsync("lessons, bare tree", () => Lesson(() => EveryLesson(Presets.BareTree.Design())));
+            await TestAsync("lessons, few options", () => Lesson(() => EveryLesson(Odd())));
+            await TestAsync("lesson mistakes", () => Lesson(LessonMistakes));
             await TestAsync("3D model file", ModelFiles);
+            await TestAsync("same 3D model at any quality", ModelAtAnyQuality);
             await TestAsync("3D models of the presets", () => ModelsOf(Presets.All.Select(p => p.Design())));
             await TestAsync("3D models of extreme designs", () => ModelsOf(ExtremeModels()));
             Test("translations", Translations);
@@ -130,18 +138,31 @@ public sealed partial class SelfTest
         bool said = false;
         for (int i = 0; i < 1500; i++) said |= watch.Frame(i % 400 == 399 ? 3 : 1 / 60.0);
         Check(!said, "single long frames count as a slow computer");
+        // a new tree every second: each makes a long frame, on a computer that is fast enough otherwise
+        watch = new(SpeedWatch.LeastWanted); said = false;
+        for (int i = 0; i < 1000; i++) { if (i % 30 == 29) watch.Rest(); said |= watch.Frame(i % 30 == 0 ? 0.5 : 1 / 38.0); }
+        Check(!said, "building trees counts as a slow computer");
+        watch = new(); watch.Frame(5);
+        Check(!Enumerable.Range(0, 20).Any(_ => watch.Frame(0.1)), "after one long frame at the start it does not wait");
         watch = new();
         for (int i = 0; i < 1900; i++) watch.Frame(1 / 60.0);
         Check(watch.IsOver && !Enumerable.Range(0, 100).Any(_ => watch.Frame(0.1)), "the speed is watched after the start too");
 
-        // the real thing: only so many frames are drawn
-        int most = Engine.MaxFps; var level = Quality.Level;
+        // the real thing: only so many frames are drawn. Where the time for drawing can be measured, it sees that this is not the reason
+        if (DisplayServer.GetName() != "headless") return;
+        int most = Engine.MaxFps; var level = Quality.Level; var settings = Hud.Settings;
         Engine.MaxFps = 10;
         try
         {
-            Quality.Set(Quality.Levels.Low); _main.WatchSpeed(); await Seconds(7);
+            // chosen automatically it goes down by itself, to the lowest if necessary, and is remembered
+            Quality.Set(Quality.Levels.Low); _main.WatchSpeed(); await Seconds(10);
+            Check(Quality.Level == Quality.Levels.UltraLow && Hint() == null && settings.SlowQuality == Quality.Levels.UltraLow && settings.SlowGraphics != null, "a quality that was too much is not lowered");
+            Check(Shown(Hud.Toasts).OfType<Label>().Any(l => l.Text == Texts.F("The picture was choppy, so its quality is now: {0}", "Ultra low")) && AutoQuality.Choose(settings) == Quality.Levels.UltraLow, "the lower quality is not told or forgotten");
+            foreach (var toast in Hud.Toasts.GetChildren()) toast.QueueFree();
+            settings.PickedQuality = Quality.Levels.UltraLow; _main.WatchSpeed(); await Seconds(10);
             Check(Hint() == null, "the hint comes although the quality is already the lowest");
-            Quality.Set(Quality.Levels.High); _main.WatchSpeed(); await Seconds(7);
+            settings.PickedQuality = Quality.Levels.High; Quality.Set(Quality.Levels.High); _main.WatchSpeed(); await Seconds(10);
+            Check(Quality.Level == Quality.Levels.High, "a quality that the user has picked is changed");
             Check(Hint() != null, "a slow picture does not bring up the hint");
             _main.Speak(Texts.Find("de")); await Frames(3);
             Check(Hint() != null, "the hint does not come again in another language");
@@ -155,7 +176,7 @@ public sealed partial class SelfTest
             Hud.SaySlow(); await Seconds(12);
             Check(Hint() == null, "the hint does not go away by itself");
         }
-        finally { Engine.MaxFps = most; Quality.Set(level); }
+        finally { Engine.MaxFps = most; Quality.Set(level); (settings.PickedQuality, settings.SlowGraphics) = (null, null); }
         await Frames();
 
         Control Hint() => Shown(Hud).OfType<Label>().FirstOrDefault(l => l.Text.Replace('\n', ' ') == Texts.T("Looks choppy? Choose a lower picture quality here."));
@@ -165,9 +186,9 @@ public sealed partial class SelfTest
             var watch = new SpeedWatch();
             return Enumerable.Range(0, frames * seconds).Any(_ => watch.Frame(1.0 / frames));
         }
-
-        async Task Seconds(double seconds) { var clock = Stopwatch.StartNew(); while (clock.Elapsed.TotalSeconds < seconds) await Frames(1); }
     }
+
+    private async Task Seconds(double seconds) { var clock = Stopwatch.StartNew(); while (clock.Elapsed.TotalSeconds < seconds) await Frames(1); }
 
     // --- data ---
 
@@ -368,10 +389,20 @@ public sealed partial class SelfTest
 
         DesignFiles.SaveLast(design.ToJson());
         Check(DesignFiles.LoadLast()?.ToJson() == design.ToJson(), "the last design");
-        DesignFiles.SaveSettings(new Settings { Quality = Quality.Levels.Low, PanelOpen = false });
-        Check(DesignFiles.LoadSettings() is { Quality: Quality.Levels.Low, PanelOpen: false }, "the settings");
+        DesignFiles.SaveSettings(new Settings { PickedQuality = Quality.Levels.Low, PanelOpen = false });
+        Check(DesignFiles.LoadSettings() is { PickedQuality: Quality.Levels.Low, PanelOpen: false }, "the settings");
+        // files of older versions: High was the default, only another one was picked
+        foreach (var (old, now) in new (string, Quality.Levels?)[] { ("High", null), ("Medium", Quality.Levels.Medium), ("Low", Quality.Levels.Low) })
+        {
+            File.WriteAllText(Path.Combine(DesignFiles.Root, "settings.json"), $"{{ \"Quality\": \"{old}\", \"SeenHint\": true }}");
+            string copy = DesignFiles.SaveCopy(Presets.All[1].Design().ToJson()), again = DesignFiles.SaveCopy(Presets.All[1].Design().ToJson());
+            Check(copy != again && DesignFiles.TryLoad(copy, out var kept, out _) && kept.ToJson() == Presets.All[1].Design().ToJson() && DesignFiles.List().Contains(copy), "a copy of an unsaved design is not kept beside the others");
+            File.Delete(copy); File.Delete(again);
+            Check(!DesignFiles.LoadSettings().SeenTour, "the hint of an older version counts as the one at the tutorial");
+            Check(DesignFiles.LoadSettings().PickedQuality == now, $"the quality {old} of an older version is read as {DesignFiles.LoadSettings().PickedQuality}");
+        }
         File.WriteAllText(Path.Combine(DesignFiles.Root, "settings.json"), "{ broken"); File.WriteAllText(Path.Combine(DesignFiles.Root, "last.json"), "{ broken");
-        Check(DesignFiles.LoadSettings().Quality == Quality.Levels.High && DesignFiles.LoadLast() == null, "damaged files are not ignored");
+        Check(DesignFiles.LoadSettings() is { PickedQuality: null, PanelOpen: true } && DesignFiles.LoadLast() == null, "damaged files are not ignored");
     }
 
     private void TypedNumbers()

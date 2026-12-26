@@ -80,10 +80,12 @@ public partial class Stage : Node3D
         _parts.Add(Topper = new Topper { Name = "Topper" });
         foreach (var part in _parts) AddChild(part);
         Quality.Changed += OnQualityChanged;
+        GetWindow().SizeChanged += Sharpen;
     }
 
-    public override void _ExitTree() => Quality.Changed -= OnQualityChanged;
+    public override void _ExitTree() { Quality.Changed -= OnQualityChanged; GetWindow().SizeChanged -= Sharpen; }
     private void OnQualityChanged() { _dirty = _force = true; }
+    private void Sharpen() { Quality.Apply(GetViewport(), GetWindow().Size); Setting.Sharpen(GetViewport().Scaling3DScale); }
 
     /// <summary>Shows a design (or the changes made to the one shown).</summary>
     public void Show(TreeDesign design) { Design = design; _dirty = true; }
@@ -109,7 +111,7 @@ public partial class Stage : Node3D
         bool any = false;
         foreach (var part in _parts) any |= part.Update(Design, Shape, _force);
         _force = false;
-        GetViewport().Msaa3D = (Viewport.Msaa)Quality.Msaa;
+        Sharpen();
         if (any) Rebuilt?.Invoke();
     }
 }

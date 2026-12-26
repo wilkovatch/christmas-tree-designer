@@ -15,11 +15,12 @@ public partial class PhotoView : SubViewport
     private readonly PhotoOptions _options;
     private readonly CameraAttributesPractical _lens = new();
     private Godot.Environment _environment;
+    private readonly bool _forFile;
     private bool _alone;
 
-    public PhotoView(Stage stage, PhotoOptions options, Vector2I size)
+    public PhotoView(Stage stage, PhotoOptions options, Vector2I size, bool forFile = false)
     {
-        _stage = stage; _options = options;
+        _stage = stage; _options = options; _forFile = forFile;
         Size = size; RenderTargetUpdateMode = UpdateMode.Always;
         Camera.Attributes = _lens;
         AddChild(Camera);
@@ -41,14 +42,15 @@ public partial class PhotoView : SubViewport
     private void Renew()
     {
         _environment = null;
-        Msaa3D = _stage.GetViewport().Msaa3D;
+        // a single picture may take its time: it has smooth edges on slow computers too, only less so when it is huge
+        Msaa3D = !_forFile || Quality.Level == Quality.Levels.High ? _stage.GetViewport().Msaa3D : (long)Size.X * Size.Y < 10_000_000 ? Msaa.Msaa4X : Msaa.Msaa2X;
         PositionalShadowAtlasSize = _stage.GetViewport().PositionalShadowAtlasSize;
         Photographer.Frame(Camera, _stage.Design);
         Apply();
     }
 
-    // how much larger than on the screen everything is
-    private float Scale => Size.Y / (float)_stage.GetWindow().Size.Y;
+    // how much larger than on the screen everything is, in the pixels that are drawn
+    private float Scale => Size.Y * Scaling3DScale / (float)_stage.GetWindow().Size.Y;
 
     /// <summary>Follows the options.</summary>
     public void Apply()
@@ -71,5 +73,5 @@ public partial class PhotoView : SubViewport
     public override void _Process(double delta) => Setting.Focus(_lens, Camera, _stage.Shape.Height, _options.Transparent ? 0 : _options.Blur, Scale);
 
     /// <summary>The material that finishes the picture, on the screen or for the file.</summary>
-    public static ShaderMaterial Develop(bool forFile) => new() { Shader = GD.Load<Shader>(forFile ? "res://Shaders/photo_file.gdshader" : "res://Shaders/photo_preview.gdshader") };
+    public static ShaderMaterial Develop(bool forFile) => ShaderKit.Material(forFile ? "photo_file" : "photo_preview");
 }

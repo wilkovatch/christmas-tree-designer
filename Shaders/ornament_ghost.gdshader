@@ -2,7 +2,7 @@ shader_type spatial;
 // The preview of an ornament that is not hung yet: it lets the tree through and has a bright, breathing rim.
 render_mode unshaded, cull_back, depth_draw_always;
 
-#include "ornament_common.gdshaderinc"
+#include "res://Shaders/ornament_common.gdshaderinc"
 
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear;
 

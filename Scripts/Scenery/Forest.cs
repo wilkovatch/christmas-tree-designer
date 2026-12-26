@@ -17,7 +17,7 @@ public partial class Forest : Place
     private Snowfall _snow;
     private float _clearing = -1;
 
-    private static ShaderMaterial Load(string name) => new() { Shader = GD.Load<Shader>($"res://Shaders/{name}.gdshader") };
+    private static ShaderMaterial Load(string name) => ShaderKit.Material(name);
 
     public override void _Ready()
     {
@@ -27,7 +27,7 @@ public partial class Forest : Place
         AddChild(_near = new MultiMeshInstance3D { Name = "Firs", MaterialOverride = _fir });
         AddChild(_far = new MultiMeshInstance3D { Name = "Wood", MaterialOverride = _fir, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         _near.Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = FirMesh(9, 13), InstanceCount = 64 };
-        _far.Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = FirMesh(6, 7), InstanceCount = 520 };
+        _far.Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = FirMesh(6, 7), InstanceCount = Quality.IsLite ? 300 : 520 };
 
         var kit = new MeshKit();
         Cabin(kit);
@@ -38,7 +38,7 @@ public partial class Forest : Place
             OmniAttenuation = 1.2f, LightSpecular = 0.2f });
         AddChild(_moon = new DirectionalLight3D
         {
-            ShadowEnabled = true, LightColor = new Color(0.74f, 0.84f, 1), LightAngularDistance = 0.5f, ShadowBias = 0.06f, ShadowNormalBias = 3, ShadowBlur = 1.5f,
+            ShadowEnabled = true, LightColor = new Color(0.74f, 0.84f, 1), LightAngularDistance = Quality.SoftLamps ? 0.5f : 0, ShadowBias = 0.06f, ShadowNormalBias = 3, ShadowBlur = 1.5f,
             DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits,
             DirectionalShadowSplit1 = 0.22f, DirectionalShadowMaxDistance = 38,
         });

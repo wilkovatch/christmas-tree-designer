@@ -3,9 +3,11 @@ shader_type spatial;
 // of glass needs no sorting.
 render_mode cull_back, depth_draw_always;
 
-#include "ornament_common.gdshaderinc"
+#include "res://Shaders/ornament_common.gdshaderinc"
 
+#ifndef LITE
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear_mipmap;
+#endif
 
 varying vec3 v_reflection;
 varying float v_solid;
@@ -43,6 +45,15 @@ void fragment()
 	// the share of the light that the glass itself scatters
 	v_solid = solid ? 1.0 : mix(0.16, 0.8, max(mask * (part == 0 ? 1.0 : 0.0), relief)) * (0.55 + 0.45 * rim);
 
+#ifdef LITE
+	// without a copy of the picture: simply see-through
+	if (!solid)
+	{
+		ALPHA = clamp(0.3 + 0.5 * rim + 0.6 * max(relief, mask * (part == 0 ? 0.7 : 0.0)), 0.0, 1.0);
+		EMISSION = color * (0.25 + rim) * room_light * 0.5;
+	}
+	else { ALPHA = 1.0; EMISSION = vec3(0.0); }
+#else
 	if (!solid)
 	{
 		// a thin shell bends the picture only near its rim; there it is also seen through more glass
@@ -55,6 +66,7 @@ void fragment()
 		EMISSION += color * pow(rim, 2.5) * room_light * 0.5;
 	}
 	else EMISSION = vec3(0.0);
+#endif
 	EMISSION += (v_reflection + small_lights) * room_light;
 	if (glow > 0.0 && !solid) EMISSION += color * COLOR.g * glow * (0.25 + 0.55 * facing * facing + 0.8 * pow(rim, 3.0));
 

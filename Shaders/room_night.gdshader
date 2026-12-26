@@ -4,6 +4,11 @@ render_mode specular_disabled;
 // What is seen through a window: a snowy night with depth, painted on the pane (object space: x right, y up from the floor, looking to -Z).
 #include "res://Shaders/room_common.gdshaderinc"
 
+#ifdef LITE
+const float SNOW_LAYERS = 2.0;
+#else
+const float SNOW_LAYERS = 5.0;
+#endif
 uniform float snowfall = 0.4;
 uniform float seed = 0.0;
 uniform vec4 pane = vec4(-0.5, 1.0, 0.5, 2.0); // left, bottom, right, top
@@ -80,7 +85,7 @@ void fragment()
 	c = mix(c, vec3(0.006, 0.014, 0.026), firs(p, 4.6, 2.2, 4.4, 9.0, ridge - 0.2) * step(3.4, abs(p.x + 1.0)));
 
 	// falling snow in layers
-	for (float i = 0.0; i < 5.0; i++)
+	for (float i = 0.0; i < SNOW_LAYERS; i++)
 	{
 		float depth = 0.5 + i * i * 0.55 + i * 0.5, size = 0.16 + i * 0.05;
 		vec2 q = (local.xy + slope * depth) / size;

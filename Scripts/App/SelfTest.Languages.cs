@@ -117,8 +117,8 @@ public sealed partial class SelfTest
         Hud.Panel.Open(DesignPanel.Section.Lights);
         Hud.Panel.LayersOf(DesignPanel.Section.Lights).Select(2);
         (Hud.Hang.Brush.Type, Hud.Hang.Brush.Size) = (OrnamentType.CandyCane, 17);
-        // the hint of the first start is there: it comes again in the new language
-        Hud.Settings.SeenHint = false; Hud.Welcome();
+        // the tour is there: it goes on in the new language
+        Hud.StartTour();
         Hud.ShowLanguages();
         await Frames();
         var item = Shown(Hud.Overlay).OfType<Button>().First(b => b.Text == "Deutsch");
@@ -126,16 +126,20 @@ public sealed partial class SelfTest
         await Frames(4);
         Check(Texts.Current.Code == "de" && Hud != old && !GodotObject.IsInstanceValid(old), "a click on a language does not change it");
         Check(Hud.Panel.Current == DesignPanel.Section.Lights && Hud.Panel.LayersOf(DesignPanel.Section.Lights).Selected == 2 && Hud.Hang.Brush.Size == 17, "the interface does not go on where it was");
-        string hint = Texts.F("Drag to turn the tree, wheel to come closer. {0} shows all the keys.", "F1");
-        Check(Shown(Hud.Toasts).OfType<Label>().Count(l => l.Text == hint && l.AutowrapMode == TextServer.AutowrapMode.Off) == 1, "the hint of the first start does not come again in the new language");
+        string first = Texts.T("Turn the tree: press on it, hold, and slide.");
+        Check(first.StartsWith("Dreh") && Shown(Hud.Tour).OfType<Label>().Any(l => l.Text == first), "the tour does not go on in the new language");
+        Hud.Tour.Stop();
         foreach (var toast in Hud.Toasts.GetChildren()) toast.QueueFree();
         Hud.Panel.Open(DesignPanel.Section.Ornaments); Hud.Hang.Turn(true); await Frames();
         var brush = Hud.Panel.Brush.Rows;
         Check(Shown(brush.First(r => r.Property.Name == "Size")).OfType<NumberField>().Single().Value == 17 && !brush.First(r => r.Property.Name == "Pattern").Visible, "the options for hanging by hand show another ornament than the one that is hung");
         Hud.Hang.Turn(false); Hud.Panel.Open(DesignPanel.Section.Lights); await Frames();
         // as at the first start: at once, before anything was laid out
-        _main.RemakeHud(); Hud.Settings.SeenHint = false; Hud.Welcome(); await Frames();
-        Check(Shown(Hud.Toasts).OfType<Label>().Single() is { AutowrapMode: TextServer.AutowrapMode.Off }, "the hint of the first start is broken into lines");
+        _main.RemakeHud(); Hud.Settings.SeenTour = false; Hud.Welcome(); await Frames();
+        Check(Welcome()?.GetParent().GetParent() is Control hint && new Rect2(Vector2.Zero, Hud.Size).Encloses(hint.GetGlobalRect()), "the hint of the first start is not in its place");
+        _main.RemakeHud(); await Frames(3);
+        Check(Welcome() != null, "the hint of the first start does not come again in another language");
+        Hud.SeenTour(); await Frames();
         foreach (var toast in Hud.Toasts.GetChildren()) toast.QueueFree();
         Check(Session.Json == json && Session.CanUndo, "another language changes the design or forgets the undo steps");
         Check(Shown(Hud).OfType<Label>().Any(l => l.Text == Texts.T("Brightness", "LightString")) && Texts.T("Brightness", "LightString") != "Brightness", "the options do not speak German");
@@ -345,7 +349,9 @@ public sealed partial class SelfTest
             Hud.Overlay.CloseAll();
         }
         Hud.Toasts.Show(Texts.F("Saved in Pictures, {0}: {1}", "Christmas trees", $"{Presets.Find("Midnight glass").Title} {new string('8', 30)} 2026-12-24 18.00.00.png"), "photo", Texts.T("Show", "file"), () => { });
-        Hud.Toasts.Show(Texts.F("Drag to turn the tree, wheel to come closer. {0} shows all the keys.", "F1"), "help", Texts.T("Got it"), () => { });
+        Hud.SayLowered();
+        Hud.SayWelcome(); await Frames(3); check("hint at the tutorial"); Hud.SeenTour();
+        Hud.ShowTutorials(); await Frames(3); check("tutorials"); Hud.Overlay.CloseAll();
         Hud.Toasts.Show(Texts.F("Nothing pasted. {0}", Texts.T("This design has a part that cannot be read.")), "close", isProblem: true);
         await Frames(); check("messages");
         foreach (var toast in Hud.Toasts.GetChildren()) toast.QueueFree();
@@ -373,6 +379,51 @@ public sealed partial class SelfTest
             }
         }
         Hud.ClosePhoto();
+        await Frames(1);
+        await EveryStep(check);
+    }
+
+    /// <summary>All that the tour says, and where it says it.</summary>
+    private async Task EveryStep(Action<string> check)
+    {
+        Hud.Tour.Begin();
+        foreach (var (step, isDone, arrange) in new (TourStep, bool, Action)[]
+        {
+            (TourStep.Turn, false, null), (TourStep.New, false, null), (TourStep.Back, false, null), (TourStep.Back, true, null),
+            (TourStep.Hang, false, () => Hud.Panel.Open(DesignPanel.Section.Tree)), (TourStep.Hang, false, () => Hud.Panel.Open(DesignPanel.Section.Ornaments)), (TourStep.Hang, false, () => Hud.Hang.Turn(true)), (TourStep.Hang, true, null),
+            (TourStep.Picture, false, () => Hud.Hang.Turn(false)), (TourStep.Picture, false, Hud.OpenPhoto), (TourStep.End, false, Hud.ClosePhoto), (TourStep.End, false, () => Hud.Tour.State.Picture = "x"),
+        })
+        {
+            Hud.Tour.Enter(step); Hud.Tour.State.IsDone = isDone;
+            if (step == TourStep.Back) Hud.Tour.State.Before = "";
+            arrange?.Invoke();
+            await Frames(3);
+            string at = $"tour, {step}{(isDone ? " done" : "")}{(Hud.Hang.On ? " hanging" : Hud.Photo != null ? " in the photo mode" : "")}";
+            check(at);
+            var card = Hud.Tour.Card.GetGlobalRect();
+            Check(Hud.Tour.IsShown && Hud.Free.Grow(1).Encloses(card), $"{at}: the card {card} is not in the free part {Hud.Free}");
+            if (Hud.Tour.Target is { } target) Check(target.IsVisibleInTree() && new Rect2(Vector2.Zero, Hud.Size).Encloses(target.GetGlobalRect()) && !card.Intersects(target.GetGlobalRect()), $"{at}: what it points at is hidden");
+            else Check(step == TourStep.End || !card.HasPoint(Hud.Tour.HandPlace), $"{at}: the card covers the hand");
+        }
+        Hud.Tour.Stop();
+        foreach (var section in Enum.GetValues<DesignPanel.Section>())
+        {
+            Hud.StartLesson(section);
+            for (int i = 0; i <= Lessons.Of(section).Length; i++)
+            {
+                // the end with everything that can be on it
+                if (i == Lessons.Of(section).Length) Hud.Tour.State.Before = Presets.BareTree.Design().ToJson();
+                await Frames(4);
+                string at = $"lesson, {section} {i + 1}"; check(at);
+                var card = Hud.Tour.Card.GetGlobalRect();
+                Check(Hud.Tour.IsShown && Hud.Free.Grow(1).Encloses(card), $"{at}: the card {card} is not in the free part {Hud.Free}");
+                foreach (var target in Hud.Tour.Targets) Check(target.IsVisibleInTree() && Hud.Panel.Shows(target) && !card.Intersects(target.GetGlobalRect()), $"{at}: what it is about is hidden: {target.GetGlobalRect()}, seen {Hud.Panel.PartOf(target)}, card {card}");
+                Hud.Tour.Turn(1);
+            }
+            Hud.Tour.Stop();
+        }
+        await Frames(3); check("after the tour");
+        foreach (var toast in Hud.Toasts.GetChildren()) toast.QueueFree();
         await Frames(1);
     }
 

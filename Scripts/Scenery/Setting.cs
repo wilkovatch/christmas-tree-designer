@@ -13,7 +13,7 @@ public partial class Setting : StagePart
     private Place _place;
     private SettingType _type;
     private Quality.Levels _quality;
-    private float _blur, _height;
+    private float _blur, _height, _bloom;
     /// <summary>Those of pictures, which can stand farther away than the one of the window.</summary>
     public System.Collections.Generic.List<Camera3D> OtherCameras { get; } = new();
     /// <summary>What lies under the tree, which the place must have room for.</summary>
@@ -35,8 +35,8 @@ public partial class Setting : StagePart
             foreach (var node in _place.FindChildren("*", "", true, false)) if (node is Light3D or ReflectionProbe) ((VisualInstance3D)node).Layers |= Layers.Lamps;
         }
         _environment.TonemapExposure = scene.Exposure;
-        Glow(_environment, scene.Bloom);
-        _blur = scene.Blur; _height = shape.Height;
+        Glow(_environment, _bloom = scene.Bloom);
+        _blur = Quality.IsLite ? 0 : scene.Blur; _height = shape.Height;
         _place.Reach = Base.Reach;
         _place.Apply(scene, shape, _environment);
     }
@@ -66,6 +66,9 @@ public partial class Setting : StagePart
         static float Level(int i) => i >= 0 && i < GlowLevels.Length ? GlowLevels[i] : 0;
     }
 
+    /// <summary>The window is drawn with only a part of its pixels: the glow stays as wide as it was.</summary>
+    public void Sharpen(float scale) { if (_environment != null) Glow(_environment, _bloom, scale); }
+
     /// <summary>The light and the effects of now, for a camera that changes them.</summary>
     public Godot.Environment EnvironmentCopy() => (Godot.Environment)_environment.Duplicate();
 
@@ -77,9 +80,9 @@ public partial class Setting : StagePart
             TonemapMode = Godot.Environment.ToneMapper.Agx,
             GlowHdrThreshold = 1, GlowHdrScale = 1.2f, GlowHdrLuminanceCap = 10, GlowBloom = 0, GlowStrength = 1.05f, GlowNormalized = true,
             GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive,
-            SsaoEnabled = Quality.Level != Quality.Levels.Low, SsaoRadius = 0.45f, SsaoIntensity = 2.2f, SsaoPower = 1.4f, SsaoLightAffect = 0.12f,
+            SsaoEnabled = Quality.Level > Quality.Levels.Low, SsaoRadius = 0.45f, SsaoIntensity = 2.2f, SsaoPower = 1.4f, SsaoLightAffect = 0.12f,
         };
-        RenderingServer.CameraAttributesSetDofBlurQuality(RenderingServer.DofBlurQuality.High, true);
+        RenderingServer.CameraAttributesSetDofBlurQuality(Quality.SoftLamps ? RenderingServer.DofBlurQuality.High : RenderingServer.DofBlurQuality.Low, true);
         RenderingServer.CameraAttributesSetDofBlurBokehShape(RenderingServer.DofBokehShape.Circle);
         return environment;
     }
@@ -91,7 +94,7 @@ public partial class Setting : StagePart
         _place.Farthest = camera?.GlobalPosition.Length() ?? 0;
         foreach (var other in OtherCameras) _place.Farthest = Math.Max(_place.Farthest, other.GlobalPosition.Length());
         _place.Tick((float)delta);
-        if (camera != null) Focus(_lens, camera, _height, _blur);
+        if (camera != null) Focus(_lens, camera, _height, _blur, GetViewport().Scaling3DScale);
     }
 
     /// <summary>Blurs what is behind a tree of some height. Like the glow it is measured in pixels.</summary>

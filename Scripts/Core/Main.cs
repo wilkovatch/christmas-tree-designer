@@ -9,12 +9,12 @@ namespace ChristmasTree;
 
 /// <summary>
 /// The main scene: puts the stage, the camera and the interface together. User arguments (after "--"):
-/// <para>What to show: --design=file.json, --preset=name, --random=seed, --quality=low|medium|high, --size=WxH,
+/// <para>What to show: --design=file.json, --preset=name, --random=seed, --quality=ultralow|low|medium|high|automatic, --size=WxH,
 /// --window=normal|offscreen (see SessionWindow), --folder=path to keep the user's files elsewhere, --language=code (without it an
 /// automated run speaks English).</para>
 /// <para>--screenshot=file.png saves a picture and quits: --camera=yaw,pitch,zoom,target, --time=seconds before it; without --ui
-/// it is clean. With --ui: --tab=Ornaments, --layer=n, --panel=closed, --hang, --dialog=presets|open|save|help|palette|color|quality|slow|language|toast|photo|model.</para>
-/// <para>--photo=file.png takes a picture, --with=Look=Sepia,Transparent=true sets options of it (see PhotoOptions; also for --dialog=photo). --model=file.glb exports the tree, --with=Detail=Light,Base=false sets options of it (see ModelOptions). --previews[=name] renders the presets' pictures into Previews. --test runs the self-tests (exit code 0 or 1), --test=stage only the parts with "stage" in their names, and with
+/// it is clean. With --ui: --tab=Ornaments, --layer=n, --panel=closed, --hang, --dialog=presets|open|save|help|palette|color|quality|slow|welcome|tutorials|language|toast|photo|model, --tour=turn|new|back|hang|picture|end, or a lesson: --tour=ornaments --step=n, with --show in the middle of what it shows.</para>
+/// <para>--photo=file.png takes a picture, --with=Look=Sepia,Transparent=true sets options of it (see PhotoOptions; also for --dialog=photo). --model=file.glb exports the tree, --with=Detail=Light,Base=false sets options of it (see ModelOptions). --previews[=name] renders the presets' pictures into Previews. --speed[=name,name] tells how long the presets take to draw at each quality, or only at --quality. --test runs the self-tests (exit code 0 or 1), --test=stage only the parts with "stage" in their names, and with
 /// --language=de those about languages test only German.
 /// --texts=file.txt lists all the texts to translate.</para>
 /// </summary>
@@ -59,8 +59,10 @@ public partial class Main : Node3D
 
         if (line.Has("folder")) DesignFiles.Root = Path.GetFullPath(line.Get("folder"));
         _keepsFiles = !line.IsAutomated;
-        var settings = _settings = _keepsFiles ? DesignFiles.LoadSettings() : new Settings { SeenHint = true };
-        Quality.Set(Enum.TryParse<Quality.Levels>(line.Get("quality"), true, out var level) ? level : settings.Quality);
+        var settings = _settings = _keepsFiles ? DesignFiles.LoadSettings() : new Settings { SeenTour = true };
+        // pictures and tests are the same on every computer
+        Quality.Set((_isGiven = Enum.TryParse<Quality.Levels>(line.Get("quality"), true, out var level)) ? level
+            : line.IsAutomated && line.Get("quality") != "automatic" ? Quality.Levels.High : settings.PickedQuality ?? AutoQuality.Choose(settings));
 
         // before the design, whose name is in the language of the user
         var language = LanguageOf(line, settings);
@@ -74,7 +76,7 @@ public partial class Main : Node3D
 
         AddChild(Stage = new Stage { Name = "Stage" });
         AddChild(Camera = new OrbitCamera { Name = "Camera", Current = true });
-        Stage.Rebuilt += () => { Photographer.Frame(Camera, Stage.Design); Camera.Turntable = Stage.Design.Scene.Turntable; };
+        Stage.Rebuilt += () => { Photographer.Frame(Camera, Stage.Design); Camera.Turntable = Stage.Design.Scene.Turntable; _speed?.Rest(); };
         Session = new Session(design);
         if (_restoring) Session.Restore(settings.LastFile);
         Session.Changed += _ => { Stage.Show(Session.Design); _unsaved = AutosaveDelay; };
@@ -92,12 +94,16 @@ public partial class Main : Node3D
 
         if (line.Has("test")) GetTree().Quit(await new SelfTest(this, line.Get("test"), Texts.Find(line.Get("language"))).Run() ? 0 : 1);
         else if (line.Has("previews")) { await Automation.RenderPreviews(this, line); GetTree().Quit(); }
+        else if (line.Has("speed")) { await Automation.MeasureSpeed(this, line); GetTree().Quit(); }
         else if (line.Has("model")) { await Automation.ExportModel(this, line); GetTree().Quit(); }
         else if (line.Has("photo")) { await Automation.TakePhoto(this, line); GetTree().Quit(); }
         else if (line.Has("screenshot")) { await Automation.TakeScreenshot(this, line); GetTree().Quit(); }
         else
         {
             window.MinSize = new(1000, 620);
+            // on a small screen the lowest part of the window would be behind the taskbar
+            var room = DisplayServer.ScreenGetUsableRect(window.CurrentScreen).Size; var whole = window.GetSizeWithDecorations();
+            if (!line.Has("size") && !SessionWindow.Active && room.X > 0 && (whole.X > room.X || whole.Y > room.Y)) window.Mode = Window.ModeEnum.Maximized;
             Hud.Welcome();
             WatchSpeed();
         }
@@ -113,6 +119,7 @@ public partial class Main : Node3D
     {
         var hud = new Hud(Session, Stage, Camera, _settings, _keepsFiles);
         hud.LanguagePicked += language => Callable.From(() => Speak(language)).CallDeferred();
+        hud.QualityPicked += () => { _isGiven = false; WatchSpeed(); };
         return hud;
     }
 
@@ -128,6 +135,7 @@ public partial class Main : Node3D
     {
         GetWindow().Title = T("Christmas Tree Designer");
         var old = Hud; var layer = old.GetParent();
+        old.Tour.StopDemo();
         var place = old.Place;
         old.Hang.Turn(false);
         old.ClosePhoto();
@@ -137,8 +145,26 @@ public partial class Main : Node3D
         Hud.GoTo(place);
     }
 
-    /// <summary>From now on for a short time, a slow picture brings up the hint where to change its quality.</summary>
-    public void WatchSpeed() { _speed = new(); _lastFrame = Time.GetTicksUsec(); }
+    /// <summary>
+    /// From now on for a short time, a slow picture lowers the quality if that was chosen automatically, and otherwise brings up the hint
+    /// where to change it.
+    /// </summary>
+    public void WatchSpeed()
+    {
+        _least = IsAutomatic ? SpeedWatch.LeastWanted : SpeedWatch.Least;
+        // some screens show only 24 pictures per second
+        if (DisplayServer.ScreenGetRefreshRate(GetWindow().CurrentScreen) is > 0 and var rate) _least = Math.Min(_least, (int)(rate * 0.8f));
+        _speed = new(_least); _lastFrame = Time.GetTicksUsec();
+        RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
+    }
+    private int _least;
+
+    // the quality that the command line asks for is not changed either
+    private bool IsAutomatic => _settings.PickedQuality == null && !_isGiven;
+    private bool _isGiven;
+
+    // something else keeps the computer busy when drawing takes only a small part of the time (0 where that cannot be measured)
+    private bool IsBusyElsewhere => RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid()) is > 0 and var time && time < 500.0 / _least;
 
     private void MeasureSpeed()
     {
@@ -149,8 +175,14 @@ public partial class Main : Node3D
         // behind other windows it can be slow because of them
         if (!Hud.IsIdle || _keepsFiles && !GetWindow().HasFocus()) { _speed.Pause(); return; }
         bool isSlow = _speed.Frame(seconds);
-        if (isSlow && Quality.Level != Quality.Levels.Low) Hud.SaySlow();
-        if (isSlow || _speed.IsOver) _speed = null;
+        if (isSlow && IsBusyElsewhere) { _speed.Pause(); return; }
+        if (isSlow || _speed.IsOver) { _speed = null; RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), false); }
+        if (!isSlow || Quality.Level == Quality.Levels.UltraLow) return;
+        if (!IsAutomatic) { Hud.SaySlow(); return; }
+        // one step at a time: maybe the next one is too much as well
+        AutoQuality.Lower(_settings);
+        Hud.SayLowered();
+        WatchSpeed();
     }
 
     public override void _Process(double delta)

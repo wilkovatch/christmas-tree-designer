@@ -1,4 +1,7 @@
 shader_type spatial;
+#ifdef LITE
+render_mode diffuse_lambert, specular_disabled;
+#endif
 // A round wool rug: bands of knotted ornaments around a plain middle. UV: around, 0 at the centre to 1 at the rim.
 #include "res://Shaders/room_common.gdshaderinc"
 

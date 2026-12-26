@@ -1,4 +1,7 @@
 shader_type spatial;
+#ifdef LITE
+render_mode diffuse_lambert, specular_disabled;
+#endif
 // Oiled oak boards along Z, each with its own tone and grain. World metres.
 #include "res://Shaders/room_common.gdshaderinc"
 

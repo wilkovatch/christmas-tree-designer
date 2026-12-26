@@ -26,6 +26,9 @@ float relief(vec3 p, float rough) {
 void fragment() {
 	float rough = COLOR.g * bark, open = COLOR.r;
 	vec3 n = normalize(v_up);
+#ifdef LITE
+	float grain = 0.35 + 0.65 * noise(v_world * vec3(95.0, 24.0, 95.0));
+#else
 	float grain = bark > 0.5 ? relief(v_world, rough) : 0.6 + 0.4 * noise(v_world * vec3(240.0, 5.0, 240.0));
 	// the slope of the relief along the surface
 	vec3 dx = dFdx(v_world), dy = dFdy(v_world);
@@ -35,6 +38,7 @@ void fragment() {
 	vec3 slope = sign(area) * (hx * r1 + hy * r2) / max(abs(area), 1e-9) * mix(0.0006, 0.0035, rough);
 	slope *= min(1.0, 1.5 / max(length(slope), 1e-4));
 	n = normalize(n - slope * mix(0.35, 1.0, bark));
+#endif
 	vec3 tone = color * mix(0.25, 1.3, grain) * mix(vec3(0.92, 0.97, 1.06), vec3(1.08, 0.98, 0.9), noise(v_world * vec3(30.0, 12.0, 30.0)));
 	float white = smoothstep(0.5, 0.75, v_up.y * 0.9 + 0.5 * snow - 0.2 + 0.3 * noise(v_world * 60.0)) * step(0.01, snow) * open * snow;
 	ALBEDO = mix(tone * mix(0.5, 1.0, open), snow_color, white);

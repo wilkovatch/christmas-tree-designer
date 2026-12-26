@@ -31,6 +31,9 @@ public partial class OrbitCamera : Camera3D
     public Func<float, float, float> Floor;
     /// <summary>Off while something else (hanging ornaments by hand) uses the left button.</summary>
     public bool LeftDragTurns = true;
+    /// <summary>How many pixels the view was dragged so far, and whether it is being dragged.</summary>
+    public float Dragged { get; private set; }
+    public bool IsDragged => _turning || _moving;
 
     private float _yaw, _pitch = 4, _zoom = 1, _target = 0.45f, _covered, _size = 2.6f, _currentSize = 2.6f, _side, _lens = UsualLens, _roll;
     private bool _turning, _moving;
@@ -71,11 +74,13 @@ public partial class OrbitCamera : Camera3D
         {
             if (_turning && (motion.ButtonMask & MouseButtonMask.Left) != 0)
             {
+                Dragged += motion.Relative.Length();
                 Yaw -= motion.Relative.X * 0.3f;
                 Pitch = Mathf.Clamp(Pitch + motion.Relative.Y * 0.25f, LowestPitch, HighestPitch);
             }
             else if (_moving && (motion.ButtonMask & (MouseButtonMask.Right | MouseButtonMask.Middle)) != 0)
             {
+                Dragged += motion.Relative.Length();
                 if (HalfWidth is { } half) Side = Mathf.Clamp(Side + motion.Relative.X / Math.Max(half, 1), -1, 1); else Yaw -= motion.Relative.X * 0.3f;
                 Target = Mathf.Clamp(Target + motion.Relative.Y * 0.0015f * Zoom, 0, 1.1f);
             }

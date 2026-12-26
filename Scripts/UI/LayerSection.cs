@@ -13,6 +13,10 @@ public partial class LayerSection : VBoxContainer
     public Inspector Inspector { get; }
     public int Selected { get; private set; }
 
+    /// <summary>The list, and the button under it.</summary>
+    public Control Cards => _cards;
+    public Button AddButton => _add;
+
     private readonly Session _session;
     private readonly Func<TreeDesign, IList> _listOf;
     private readonly VBoxContainer _cards = new VBoxContainer().Gap(5);

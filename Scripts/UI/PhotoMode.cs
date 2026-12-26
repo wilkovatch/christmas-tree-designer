@@ -121,6 +121,7 @@ public partial class PhotoMode : Control
         _camera.HalfWidth = size.X / 2;
         // as sharp as the screen
         View.Size = (Vector2I)(size * GetViewportTransform().Scale).Round().Max(new Vector2(16, 16));
+        View.Scaling3DScale = Quality.ScaleFor(View.Size);
         View.Apply();
         Options.Grade(_film);
         var pixels = Options.Pixels(GetWindow().Size);

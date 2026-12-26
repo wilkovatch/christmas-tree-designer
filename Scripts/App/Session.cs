@@ -25,6 +25,8 @@ public sealed class Session
     public bool CanUndo => _undo.Count > 0;
     public bool CanRedo => _redo.Count > 0;
     public string Json => _now.Json;
+    /// <summary>The change that is told now is an undo or redo.</summary>
+    public bool IsGoing { get; private set; }
 
     /// <summary>After every change. The argument is true when <see cref="Design"/> is another object than before.</summary>
     public event Action<bool> Changed;
@@ -40,6 +42,9 @@ public sealed class Session
     private readonly Dictionary<string, string> _saved = new();
     private State _now;
     private string _step;
+    // what the step that is going on has pushed out, in case it comes back to where it began
+    private List<State> _undone = new();
+    private State _oldest;
 
     public Session(TreeDesign design) => Start(design, null);
 
@@ -80,7 +85,12 @@ public sealed class Session
     {
         if (_step == null) return;
         _step = null;
-        if (_undo.Count > 0 && _undo[^1] == _now) _undo.RemoveAt(_undo.Count - 1);
+        if (_undo.Count > 0 && _undo[^1] == _now)
+        {
+            _undo.RemoveAt(_undo.Count - 1);
+            if (_oldest != null) _undo.Insert(0, _oldest);
+            _redo.AddRange(_undone);
+        }
         Changed?.Invoke(false);
     }
 
@@ -92,6 +102,16 @@ public sealed class Session
         _saved[file ?? ""] = next.Json;
         if (next != _now) Push();
         _now = next; Design = design;
+        Changed?.Invoke(true);
+    }
+
+    /// <summary>Goes back to an earlier state of this design as one step; its file stays the same.</summary>
+    public void Replace(string json)
+    {
+        EndStep();
+        if (json == _now.Json) return;
+        Push();
+        _now = _now with { Json = json }; Design = TreeDesign.FromJson(json);
         Changed?.Invoke(true);
     }
 
@@ -120,11 +140,14 @@ public sealed class Session
         to.Add(_now);
         _now = from[^1]; from.RemoveAt(from.Count - 1);
         Design = TreeDesign.FromJson(_now.Json);
-        Changed?.Invoke(true);
+        IsGoing = true;
+        try { Changed?.Invoke(true); }
+        finally { IsGoing = false; }
     }
 
     private void Push()
     {
+        _undone = new(_redo); _oldest = _undo.Count >= MaxSteps ? _undo[0] : null;
         _undo.Add(_now); _redo.Clear();
         if (_undo.Count > MaxSteps) _undo.RemoveAt(0);
     }

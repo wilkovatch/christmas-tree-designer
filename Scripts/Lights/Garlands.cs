@@ -196,7 +196,7 @@ public partial class Garlands : StagePart
 
     private void AddThread(List<SurfacePath> paths, Color color, float radius)
     {
-        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/wire.gdshader") };
+        var material = ShaderKit.Material("wire");
         material.SetShaderParameter("color", color);
         material.SetShaderParameter("radius", radius);
         AddChild(new MeshInstance3D { Mesh = Thread.Mesh(paths, radius, material), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
@@ -253,7 +253,7 @@ public partial class Garlands : StagePart
         arrays[(int)Godot.Mesh.ArrayType.Index] = indices;
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
-        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/garland_ribbon.gdshader") };
+        var material = ShaderKit.Material("garland_ribbon");
         var stripes = new Vector3[TreeDesign.MaxColors];
         colors.CopyTo(stripes, 0);
         material.SetShaderParameter("colors", stripes);
@@ -267,14 +267,14 @@ public partial class Garlands : StagePart
 
     private static ShaderMaterial Foil(float shine)
     {
-        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/garland_tinsel.gdshader") };
+        var material = ShaderKit.Material("garland_tinsel");
         material.SetShaderParameter("shine", shine);
         return material;
     }
 
     private static ShaderMaterial Piece(float metallic, float roughness, float pearl)
     {
-        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/garland_piece.gdshader") };
+        var material = ShaderKit.Material("garland_piece");
         material.SetShaderParameter("metallic", metallic);
         material.SetShaderParameter("roughness", roughness);
         material.SetShaderParameter("pearl", pearl);

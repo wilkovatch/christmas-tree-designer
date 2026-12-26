@@ -105,7 +105,7 @@ public partial class Ornaments : StagePart
 
     private OrnamentModel Model(OrnamentType type)
     {
-        if (!_models.TryGetValue(type, out var model)) _models[type] = model = OrnamentModel.Build(type, Quality.Level switch { Quality.Levels.Low => 0.5f, Quality.Levels.Medium => 0.75f, _ => 1 });
+        if (!_models.TryGetValue(type, out var model)) _models[type] = model = OrnamentModel.Build(type, Quality.Ornaments);
         return model;
     }
 
@@ -161,7 +161,7 @@ public partial class Ornaments : StagePart
         if (ornament == null || _placer == null) { if (_ghost != null) _ghost.Visible = false; return; }
         if (_ghost == null)
         {
-            _ghostMaterial ??= new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/ornament_ghost.gdshader") };
+            _ghostMaterial ??= ShaderKit.Material("ornament_ghost");
             AddChild(_ghost = new MultiMeshInstance3D { MaterialOverride = _ghostMaterial, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Layers = Layers.Ghost });
         }
         var model = Model(ornament.Type);

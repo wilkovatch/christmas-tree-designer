@@ -16,7 +16,11 @@ void fragment() {
 	float white = frost();
 	ALBEDO = mix(tone, snow_color, white);
 	// foil: mostly a mirror, with a diffuse part that keeps its colour in a dark room
+#ifdef LITE
+	METALLIC = mix(0.3, 0.0, white) * (1.0 - v_needle.a);
+#else
 	METALLIC = mix(0.88, 0.0, white) * (1.0 - v_needle.a);
+#endif
 	ROUGHNESS = mix(mix(0.16, 0.38, wild), 0.8, white);
 	AO = mix(0.2, 1.0, open);
 	// the foil is crinkled

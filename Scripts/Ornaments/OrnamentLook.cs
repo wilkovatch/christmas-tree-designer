@@ -9,7 +9,7 @@ public static class OrnamentLook
 {
     public static ShaderMaterial Material(Finish finish, OrnamentModel model = null)
     {
-        var material = new ShaderMaterial { Shader = GD.Load<Shader>(finish == Finish.Glass ? "res://Shaders/ornament_glass.gdshader" : "res://Shaders/ornament.gdshader") };
+        var material = ShaderKit.Material(finish == Finish.Glass ? "ornament_glass" : "ornament");
         material.SetShaderParameter("finish", (int)finish);
         if (model != null) SetModel(material, model);
         return material;

@@ -30,6 +30,14 @@ public static class DesignFiles
         return path;
     }
 
+    /// <summary>Saves a design beside the others, never in the place of one, and returns its file.</summary>
+    public static string SaveCopy(string json)
+    {
+        string path = NewFile(Folder, TreeDesign.FromJson(json).Name, ".json");
+        File.WriteAllText(path, json);
+        return path;
+    }
+
     /// <summary>The file a design of this name is saved in.</summary>
     public static string PathOf(string name)
     {
@@ -134,12 +142,20 @@ public static class DesignFiles
 /// <summary>What the program remembers besides designs.</summary>
 public sealed class Settings
 {
-    public Quality.Levels Quality { get; set; } = ChristmasTree.Quality.Levels.High;
+    /// <summary>The picture quality the user has picked, null for the best one that is fast enough (see <see cref="AutoQuality"/>).</summary>
+    public Quality.Levels? PickedQuality { get; set; }
+    /// <summary>The graphics processor that was too slow for the quality chosen for it, and the one that was taken then.</summary>
+    public string SlowGraphics { get; set; }
+    public Quality.Levels SlowQuality { get; set; }
+    /// <summary>The pixels of the window then: a smaller screen may be fast enough.</summary>
+    public long SlowPixels { get; set; }
+    /// <summary>Only read, from files of older versions. High was there without anybody having picked it.</summary>
+    public Quality.Levels Quality { set { if (value != ChristmasTree.Quality.Levels.High) PickedQuality ??= value; } }
     public bool PanelOpen { get; set; } = true;
     /// <summary>The code of the language the user has picked, null to follow the computer's.</summary>
     public string Language { get; set; }
-    /// <summary>The hint about the mouse was shown once.</summary>
-    public bool SeenHint { get; set; }
+    /// <summary>The hint at the tutorial was used or closed.</summary>
+    public bool SeenTour { get; set; }
     /// <summary>The file the last design belongs to, null when it was never saved.</summary>
     public string LastFile { get; set; }
 }

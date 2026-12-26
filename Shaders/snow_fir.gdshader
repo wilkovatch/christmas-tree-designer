@@ -1,6 +1,9 @@
 shader_type spatial;
 // The firs of the wood. Vertex colour: r the snow lying there, g how far out on a branch. Those between the camera and the tree in the middle vanish.
 render_mode cull_disabled;
+#ifdef LITE
+render_mode diffuse_lambert, specular_disabled;
+#endif
 #include "res://Shaders/room_common.gdshaderinc"
 
 uniform vec3 needles : source_color = vec3(0.13, 0.24, 0.22);

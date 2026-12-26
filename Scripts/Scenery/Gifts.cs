@@ -25,7 +25,7 @@ public partial class Gifts : Node3D
 
     public override void _Ready()
     {
-        var paper = new ShaderMaterial { Shader = GD.Load<Shader>("res://Shaders/base_gift.gdshader") };
+        var paper = ShaderKit.Material("base_gift");
         var satin = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.34f, MetallicSpecular = 0.7f, RimEnabled = true,
             Rim = 0.4f, RimTint = 0.7f };
         var box = new MeshKit(); box.Bevelled(new Vector3(0, 0.5f, 0), Vector3.One, 0.018f);

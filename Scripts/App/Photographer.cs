@@ -39,7 +39,7 @@ public static class Photographer
         stage.Refresh();
         // they can still be changed while it waits
         options = options.Copy();
-        var view = new PhotoView(stage, options, size);
+        var view = new PhotoView(stage, options, size, forFile: true);
         view.Open();
         // the second one puts it through the filter
         var sheet = new SubViewport { Size = size, Disable3D = true, TransparentBg = true, RenderTargetUpdateMode = SubViewport.UpdateMode.Always };
